@@ -1,0 +1,175 @@
+{
+  "id": "sample",
+  "name": "샘플교회",
+  "tagline": "함께 예배하며 이웃을 섬기는 교회",
+  "contact": {
+    "phone": "000-000-0000",
+    "address": "가상시 가상구 가상로 1",
+    "fax": "000-000-0001",
+    "email": "info@example.org"
+  },
+  "theme": {
+    "primary": "#2f5d8a",
+    "accent": "#c98a2b",
+    "background": "#fbfaf7",
+    "font": "sans"
+  },
+  "menus": [
+    {
+      "id": "about",
+      "label": "교회소개",
+      "href": "/about",
+      "children": [
+        {
+          "label": "인사말",
+          "href": "/about"
+        },
+        {
+          "label": "섬기는 사람들",
+          "href": "/about/staff"
+        },
+        {
+          "label": "교회연혁",
+          "href": "/about/history"
+        },
+        {
+          "label": "오시는 길",
+          "href": "/about/location"
+        }
+      ]
+    },
+    {
+      "id": "sermon",
+      "label": "말씀나눔",
+      "href": "/sermon?s=sunday",
+      "children": [
+        {
+          "label": "주일예배",
+          "href": "/sermon?s=sunday"
+        },
+        {
+          "label": "오후예배",
+          "href": "/sermon?s=afternoon"
+        },
+        {
+          "label": "수요예배",
+          "href": "/sermon?s=wednesday"
+        }
+      ]
+    },
+    {
+      "id": "worship",
+      "label": "예배안내",
+      "href": "/worship",
+      "children": [
+        {
+          "label": "예배 시간",
+          "href": "/worship"
+        },
+        {
+          "label": "주보",
+          "href": "/bulletin"
+        },
+        {
+          "label": "온라인 헌금",
+          "href": "/worship/offering"
+        }
+      ]
+    },
+    {
+      "id": "fellowship",
+      "label": "공동체",
+      "href": "/p/fellowship/kids",
+      "children": [
+        {
+          "label": "어린이부",
+          "href": "/p/fellowship/kids"
+        },
+        {
+          "label": "청년부",
+          "href": "/p/fellowship/young"
+        },
+        {
+          "label": "장년부",
+          "href": "/p/fellowship/adult"
+        }
+      ]
+    },
+    {
+      "id": "mission",
+      "label": "선교사역",
+      "href": "/p/mission/abroad",
+      "children": [
+        {
+          "label": "해외선교",
+          "href": "/p/mission/abroad"
+        },
+        {
+          "label": "국내선교",
+          "href": "/p/mission/domestic"
+        },
+        {
+          "label": "선교 소식",
+          "href": "/mission"
+        },
+        {
+          "label": "선교이야기",
+          "href": "/story"
+        }
+      ]
+    },
+    {
+      "id": "community",
+      "label": "커뮤니티",
+      "href": "/news",
+      "children": [
+        {
+          "label": "교회소식",
+          "href": "/news"
+        },
+        {
+          "label": "갤러리",
+          "href": "/gallery"
+        }
+      ]
+    }
+  ],
+  "boards": [
+    "bulletin",
+    "news",
+    "gallery",
+    "story",
+    "sermon"
+  ],
+  "features": {
+    "push": true,
+    "pwa": true
+  },
+  "quickLinks": [
+    {
+      "label": "교회소개",
+      "href": "/about"
+    },
+    {
+      "label": "예배안내",
+      "href": "/worship"
+    },
+    {
+      "label": "교회소식",
+      "href": "/news"
+    },
+    {
+      "label": "갤러리",
+      "href": "/gallery"
+    },
+    {
+      "label": "주보",
+      "href": "/bulletin"
+    }
+  ],
+  "links": {
+    "youtube": "https://www.youtube.com/",
+    "band": "https://band.us/"
+  },
+  "founded": "1990-05-01"
+}

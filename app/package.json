@@ -1,0 +1,42 @@
+{
+  "name": "church-template-app",
+  "private": true,
+  "scripts": {
+    "use-church": "node scripts/use-church.mjs",
+    "predev": "node scripts/use-church.mjs --if-missing",
+    "dev": "next dev",
+    "prebuild": "node scripts/use-church.mjs --if-missing",
+    "build": "next build",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed:local": "node scripts/seed.mjs",
+    "db:reset:local": "rm -rf .wrangler/state/v3/d1 && pnpm db:migrate:local && pnpm db:seed:local",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "provision": "node scripts/provision.mjs",
+    "deploy:church": "node scripts/deploy.mjs",
+    "teardown": "node scripts/teardown.mjs",
+    "restore": "node scripts/restore.mjs",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "import-forms": "node --import tsx scripts/import-forms.mjs"
+  },
+  "dependencies": {
+    "@opennextjs/cloudflare": "1.20.19",
+    "drizzle-orm": "^0.45.4",
+    "next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "wrangler": "4.169.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "drizzle-kit": "^0.31.11",
+    "http_ece": "^1.2.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  }
+}

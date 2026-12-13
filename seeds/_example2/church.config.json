@@ -1,0 +1,75 @@
+{
+  "id": "hope",
+  "name": "소망교회(가상)",
+  "tagline": "소망을 나누는 마을 교회",
+  "contact": {
+    "phone": "111-111-1111",
+    "address": "가상시 두번째구 소망길 7"
+  },
+  "theme": {
+    "primary": "#f2d57e",
+    "accent": "#7a2f4a",
+    "background": "#ffffff",
+    "font": "serif"
+  },
+  "menus": [
+    {
+      "id": "about",
+      "label": "소개",
+      "href": "/about"
+    },
+    {
+      "id": "worship",
+      "label": "예배",
+      "href": "/worship"
+    },
+    {
+      "id": "community",
+      "label": "소식·선교",
+      "href": "/news",
+      "children": [
+        {
+          "label": "소식",
+          "href": "/news"
+        },
+        {
+          "label": "선교",
+          "href": "/mission"
+        },
+        {
+          "label": "주보",
+          "href": "/bulletin"
+        }
+      ]
+    }
+  ],
+  "boards": [
+    "news",
+    "mission"
+  ],
+  "features": {
+    "push": false
+  },
+  "quickLinks": [
+    {
+      "label": "소개",
+      "href": "/about"
+    },
+    {
+      "label": "예배",
+      "href": "/worship"
+    },
+    {
+      "label": "소식",
+      "href": "/news"
+    },
+    {
+      "label": "선교",
+      "href": "/mission"
+    },
+    {
+      "label": "주보",
+      "href": "/bulletin"
+    }
+  ]
+}

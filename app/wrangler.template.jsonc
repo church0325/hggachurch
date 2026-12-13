@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "church-{{ID}}",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "church-{{ID}}" }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "church-{{ID}}-db", "database_id": "{{DB_ID}}", "migrations_dir": "migrations" },
+    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "church-{{ID}}-db", "database_id": "{{DB_ID}}" }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "church-{{ID}}-media" },
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "church-{{ID}}-cache" }
+  ]
+}

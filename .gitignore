@@ -1,0 +1,18 @@
+node_modules
+.next
+.open-next
+.wrangler
+.DS_Store
+.dev.vars
+.last-*.json
+*.tsbuildinfo
+
+# 생성 파일(pnpm use-church가 만든다)
+app/wrangler.jsonc
+app/src/church.config.json
+app/worker-configuration.d.ts
+app/next-env.d.ts
+
+# 교인 정보가 들어갈 수 있는 백업·토큰은 저장소에 넣지 않는다
+*.env
+church-backups/
