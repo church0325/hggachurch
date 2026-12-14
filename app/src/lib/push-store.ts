@@ -1,6 +1,6 @@
-import { asc, count, desc, eq, gt } from "drizzle-orm";
-import { pushLog, pushSubscriptions } from "../db/schema";
+import { C, type PushLogDoc } from "../db/schema";
 import type { Db } from "../content/store";
+import { newId, stamp } from "../server/clock";
 import { isPushEndpoint, sendPush } from "./webpush";
 
 export const MAX_SUBSCRIPTIONS = 5000;
@@ -9,22 +9,27 @@ const B64U = /^[A-Za-z0-9_-]+$/;
 
 export type SubInput = { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
 
+/** 구독 문서 id = endpoint 의 SHA-256(같은 기기는 같은 문서) */
+export async function subId(endpoint: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** 구독 저장(같은 기기는 갱신). 형식·푸시 서비스 주소·총 개수를 검사한다 */
 export async function saveSubscription(db: Db, raw: SubInput): Promise<{ ok: true } | { ok: false; message: string }> {
   const { endpoint } = raw; const p256dh = raw.keys?.p256dh, auth = raw.keys?.auth;
   if (!isPushEndpoint(endpoint)) return { ok: false, message: "알림을 받을 수 없는 기기입니다." };
   if (typeof p256dh !== "string" || typeof auth !== "string" || p256dh.length !== 87 || auth.length !== 22 || !B64U.test(p256dh) || !B64U.test(auth)) return { ok: false, message: "구독 정보가 올바르지 않습니다." };
-  const exists = await db.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint)).get();
-  if (exists) { await db.update(pushSubscriptions).set({ p256dh, auth }).where(eq(pushSubscriptions.id, exists.id)); return { ok: true }; }
-  const n = (await db.select({ n: count() }).from(pushSubscriptions).get())?.n ?? 0;
-  if (n >= MAX_SUBSCRIPTIONS) return { ok: false, message: "알림 신청이 가득 찼습니다. 교회에 문의해 주세요." };
-  await db.insert(pushSubscriptions).values({ endpoint, p256dh, auth });
+  const id = await subId(endpoint);
+  if (await db.get(C.pushSubscriptions, id)) { await db.merge(C.pushSubscriptions, id, { p256dh, auth }); return { ok: true }; }
+  if ((await db.count(C.pushSubscriptions)) >= MAX_SUBSCRIPTIONS) return { ok: false, message: "알림 신청이 가득 찼습니다. 교회에 문의해 주세요." };
+  await db.set(C.pushSubscriptions, id, { endpoint, p256dh, auth, createdAt: stamp() });
   return { ok: true };
 }
 
 export async function removeSubscription(db: Db, endpoint: unknown) {
   if (typeof endpoint !== "string") return;
-  await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
+  await db.delete(C.pushSubscriptions, await subId(endpoint));
 }
 
 export type Message = { title: string; body: string; url?: string };
@@ -41,31 +46,31 @@ export function validateMessage(raw: unknown): { ok: true; value: Message } | { 
 }
 
 export async function startSend(db: Db, msg: Message, userId: string) {
-  const total = (await db.select({ n: count() }).from(pushSubscriptions).get())?.n ?? 0;
-  const id = crypto.randomUUID();
-  await db.insert(pushLog).values({ id, title: msg.title, body: msg.body, url: msg.url ?? null, total, createdBy: userId, done: total === 0 });
+  const total = await db.count(C.pushSubscriptions);
+  const id = newId();
+  await db.set(C.pushLog, id, { title: msg.title, body: msg.body, url: msg.url ?? null, total, sent: 0, failed: 0, removed: 0, cursor: null, done: total === 0, createdBy: userId, createdAt: stamp() });
   return { id, total };
 }
 
 /** 구독자를 id 순으로 CHUNK명씩 보낸다. 만료(404/410)된 구독은 지운다. 같은 알림을 두 번 보내지 않도록 cursor를 로그에 남긴다 */
-export async function sendChunk(db: Db, logId: string, vapid: { subject: string; publicKey: string; privateKey: string }, fetchImpl: typeof fetch = fetch) {
-  const log = await db.select().from(pushLog).where(eq(pushLog.id, logId)).get();
+export async function sendChunk(db: Db, logId: string, vapid: { subject: string; publicKey: string; privateKey: string }, fetchImpl: typeof fetch = fetch): Promise<PushLogDoc | null> {
+  const log = (await db.get(C.pushLog, logId)) as unknown as PushLogDoc | undefined;
   if (!log) return null;
   if (log.done) return log;
-  const subs = await db.select().from(pushSubscriptions).where(log.cursor ? gt(pushSubscriptions.id, log.cursor) : undefined).orderBy(asc(pushSubscriptions.id)).limit(CHUNK);
+  const subs = await db.list(C.pushSubscriptions, { order: [["id", "asc"]], ...(log.cursor ? { startAfter: [log.cursor] } : {}), limit: CHUNK });
   let sent = 0, failed = 0, removed = 0;
   const msg: Message = { title: log.title, body: log.body, ...(log.url ? { url: log.url } : {}) };
   await Promise.all(subs.map(async (s) => {
     try {
-      const r = await sendPush(s, msg, vapid, fetchImpl);
-      if (r.gone) { removed++; await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id)); }
+      const r = await sendPush(s as unknown as { endpoint: string; p256dh: string; auth: string }, msg, vapid, fetchImpl);
+      if (r.gone) { removed++; await db.delete(C.pushSubscriptions, s.id); }
       else if (r.status >= 200 && r.status < 300) sent++; else failed++;
     } catch { failed++; }
   }));
   const done = subs.length < CHUNK;
-  await db.update(pushLog).set({ sent: log.sent + sent, failed: log.failed + failed, removed: log.removed + removed, cursor: subs.length ? subs[subs.length - 1].id : log.cursor, done }).where(eq(pushLog.id, logId));
-  return (await db.select().from(pushLog).where(eq(pushLog.id, logId)).get()) ?? null;
+  await db.merge(C.pushLog, logId, { sent: log.sent + sent, failed: log.failed + failed, removed: log.removed + removed, cursor: subs.length ? subs[subs.length - 1].id : log.cursor, done });
+  return ((await db.get(C.pushLog, logId)) as unknown as PushLogDoc | undefined) ?? null;
 }
 
-export const recentLogs = (db: Db, n = 10) => db.select().from(pushLog).orderBy(desc(pushLog.createdAt)).limit(n);
-export const subscriberCount = async (db: Db) => (await db.select({ n: count() }).from(pushSubscriptions).get())?.n ?? 0;
+export const recentLogs = async (db: Db, n = 10) => (await db.list(C.pushLog, { order: [["createdAt", "desc"]], limit: n })) as unknown as PushLogDoc[];
+export const subscriberCount = (db: Db) => db.count(C.pushSubscriptions);

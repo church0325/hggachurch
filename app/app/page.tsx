@@ -16,7 +16,7 @@ import { signOf } from "../src/lib/greeting-sign";
 import { getOrigin, jsonLd } from "../src/lib/origin";
 import { listPosts } from "../src/db/posts";
 
-export const dynamic = "force-dynamic"; // 빌드 시에는 D1에 접근할 수 없다(docs/04 S3)
+export const dynamic = "force-dynamic"; // 빌드 시에는 Firestore에 접근할 수 없다
 
 type Greeting = { title: string; signText?: string; signImage?: string; verse?: string; body?: string; bodyImage?: string; bodyImageAlt?: string; name?: string; role?: string; photo?: string };
 type Vision = { title?: string; image?: string; items: { title: string; body?: string }[] };

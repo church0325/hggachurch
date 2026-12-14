@@ -17,9 +17,8 @@ test("관리자 메뉴: 글 올리기·사이트 관리·페이지 고치기·�
   ]);
   assert.deepEqual(g[1].items.map((i) => i.href), ["/admin/settings", "/admin/push", "/admin/backup"]);
   assert.deepEqual(g[3].items.map((i) => i.href), ["/admin/change-pin"]);
-  const on = adminNav({ boards: [], titles, push: false, presbytery: true });
-  assert.deepEqual(on.map((x) => x.label), ["글 올리기", "노회 서식", "사이트 관리", "페이지 고치기", "내 계정"]);
-  assert.deepEqual(on[1].items.map((i) => i.href), ["/admin/forms", "/admin/forms/bulk"]);
+  assert.ok(!g.some((x) => x.id === "presbytery"), "노회 서식 묶음은 없다(노회는 바깥 사이트 링크)");
+  assert.ok(!JSON.stringify(g).includes("/admin/forms"));
 });
 
 test("관리자 메뉴: 알림 기능이 꺼져 있으면 '알림 보내기'가 빠진다", () => {

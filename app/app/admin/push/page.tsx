@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { featureOn } from "../../../src/church";
 import { getDb, getEnv } from "../../../src/db/client";
-import type { Db } from "../../../src/content/store";
 import { getCurrentUser } from "../../../src/lib/auth/session";
 import { recentLogs, subscriberCount } from "../../../src/lib/push-store";
 import { AdminHead } from "../../../components/admin/admin-head";
@@ -15,7 +14,7 @@ export default async function PushAdmin() {
   if (!u) redirect("/admin/login");
   if (u.mustChangePin) redirect("/admin/change-pin");
   if (!featureOn("push")) notFound();
-  const db = (await getDb()) as unknown as Db;
+  const db = await getDb();
   const [n, logs, env] = await Promise.all([subscriberCount(db), recentLogs(db), getEnv()]);
   return (
     <main id="main" className="adm">

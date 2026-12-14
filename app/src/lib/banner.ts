@@ -6,7 +6,6 @@ const ENGLISH: Record<string, string> = {
   fellowship: "Life Together",
   mission: "Serve & Share",
   community: "News & Notes",
-  presbytery: "Presbytery",
 };
 
 export const bannerEnglish = (menuId: string, custom?: string): string | undefined => custom?.trim() || ENGLISH[menuId];

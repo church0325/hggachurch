@@ -94,13 +94,6 @@ test("화면·스타일: 바로가기 바로 아래 독립 구역, 40:60, PC 높
   assert.match(css, /\.poster-intro\.f-serif \{ font-family: "Noto Serif KR"/);
 });
 
-test("시드: 새 교회는 가상 교회 예시 글로 시작(실제 교회 이름 없음), 표어 사진은 비어 있다", () => {
-  const p = JSON.parse(read("../seeds/_example/seed.json")).settings["home-poster"];
-  assert.equal(p.introTitle, "사랑으로 하나되는 교회");
-  assert.equal(p.introSub, "샘플교회");
-  assert.equal(p.mottoImage, undefined);
-});
-
 test("비어 있어도 관리자 편집 화면에는 입력 자리가 보이고, 방문자에게는 아무것도 그리지 않는다", () => {
   const c = read("components/site/home-poster.tsx");
   assert.match(c, /editing = false/);

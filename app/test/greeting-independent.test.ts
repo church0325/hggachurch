@@ -27,11 +27,3 @@ test("화면 코드: 홈은 home-greeting 패널, 교회소개는 greeting 패�
   assert.match(about, /data-edit="setting:greeting"/);
   assert.doesNotMatch(about, /home-greeting/);
 });
-
-test("시드: 새 교회는 두 인사말을 각각 따로 가지고 시작한다", () => {
-  for (const s of ["_example", "_example2"]) {
-    const seed = JSON.parse(readFileSync(new URL(`../../seeds/${s}/seed.json`, import.meta.url), "utf8")).settings;
-    assert.ok(seed.greeting && seed["home-greeting"], s);
-    assert.notEqual(seed.greeting, seed["home-greeting"]);
-  }
-});

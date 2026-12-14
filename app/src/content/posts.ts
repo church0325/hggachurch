@@ -1,9 +1,10 @@
 /**
  * 게시판 글 관리(M4-5): 검증·저장·삭제·목록. 글 한 건이 저장 단위이고, 상태는 임시저장(draft)/게시(published).
- * 삭제는 지우지 않고 숨긴다(deleted_at). 사진은 올릴 때 media 행이 생기고, 저장할 때 글에 연결된다.
+ * 삭제는 지우지 않고 숨긴다(deletedAt). 사진은 올릴 때 media 문서가 생기고, 저장할 때 글 문서 안에 사진 목록으로 담긴다(조인 없음).
  */
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
-import { media, postMedia, posts } from "../db/schema";
+import { C, type PostDoc, type PostImage } from "../db/schema";
+import { docId, newId, stamp } from "../server/clock";
+import type { MediaStore } from "../server/store";
 import type { ContentDef, FieldDef } from "./types";
 import { validateContent } from "./validate";
 import type { Db } from "./store";
@@ -61,80 +62,115 @@ export const keyOfPath = (p: string) => p.replace(/^\/media\//, "");
 
 export type SaveResult = { ok: true; id: string; status: "draft" | "published" } | PostFail | { ok: false; message: string; conflict: true };
 
-/** 새 글(id 없음) 또는 수정. status로 임시저장/게시를 정한다. 사진은 올려 둔 media 행에서 찾는다 */
+/** 연도 탭용 집계(boardMeta)를 게시된 글에서 다시 만든다. 글을 쓰거나 지우는 쪽이 부른다(방문자 화면은 이 문서 하나만 읽는다) */
+export async function rebuildBoardMeta(db: Db, board: string): Promise<void> {
+  const rows = await db.list(C.posts, { where: [["board", "==", board], ["status", "==", "published"]] });
+  const years: Record<string, number> = {};
+  const services: Record<string, Record<string, number>> = {};
+  for (const r of rows) {
+    const y = String(r.date).slice(0, 4);
+    if (!/^\d{4}$/.test(y)) continue;
+    years[y] = (years[y] ?? 0) + 1;
+    if (r.service) { const sv = (services[r.service] ??= {}); sv[y] = (sv[y] ?? 0) + 1; }
+  }
+  await db.set(C.boardMeta, board, { years, services });
+}
+
+/** 글에 붙은 사진 수(refs)를 더하거나 뺀다. 올리고 아무 글에도 붙지 않은 사진을 정리할 때 쓴다 */
+async function bumpRefs(db: Db, keys: string[], by: 1 | -1) {
+  for (const key of keys) await db.tx(async (t) => {
+    const m = await t.get(C.media, docId(key));
+    if (m) t.set(C.media, m.id, { ...m, refs: Math.max(0, (m.refs ?? 0) + by) });
+  });
+}
+
+/** 새 글(id 없음) 또는 수정. status로 임시저장/게시를 정한다. 사진은 올려 둔 media 문서에서 찾는다 */
 export async function savePost(db: Db, board: string, raw: unknown, status: "draft" | "published", userId: string, id?: string, expectedVersion?: number): Promise<SaveResult> {
   const v = validatePost(board, raw);
   if (!v.ok) return v;
   const input = v.value;
   const imgs = input.images ?? [];
-  const rows = imgs.length ? await db.select({ id: media.id, key: media.storageKey }).from(media).where(inArray(media.storageKey, imgs.map((i) => keyOfPath(i.path)))) : [];
-  const byKey = new Map(rows.map((r) => [r.key, r.id]));
-  const missing = imgs.findIndex((i) => !byKey.has(keyOfPath(i.path)));
+  const keys = imgs.map((i) => keyOfPath(i.path));
+  const docs = await db.getMany(C.media, keys.map(docId));
+  const missing = docs.findIndex((d) => !d);
   if (missing >= 0) return { ok: false, message: "입력 내용을 확인해 주세요.", errors: { [`images.${missing}.path`]: "올리지 않은 사진입니다. 다시 올려 주세요." } };
-  const mediaIds = imgs.map((i) => byKey.get(keyOfPath(i.path))!);
-  const stamp = new Date().toISOString();
-  const common = { title: input.title, date: input.date, summary: input.summary ?? null, body: input.body ?? null, coverMediaId: mediaIds[0] ?? null, status, updatedAt: stamp };
-  let postId = id;
-  const stmts: unknown[] = [];
-  if (id) {
-    const cur = await db.select().from(posts).where(and(eq(posts.id, id), eq(posts.board, board), isNull(posts.deletedAt))).get();
-    if (!cur) return { ok: false, message: "글을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다." };
+  const images: PostImage[] = imgs.map((i, k) => ({ key: keys[k], thumbKey: docs[k]!.thumbKey ?? null, alt: i.alt || null, width: docs[k]!.width ?? null, height: docs[k]!.height ?? null }));
+  const stampNow = stamp();
+  const common = {
+    title: input.title, date: input.date, summary: input.summary ?? null, body: input.body ?? null, status, updatedAt: stampNow,
+    images, photoCount: images.length, cover: images[0] ? { key: images[0].key, thumbKey: images[0].thumbKey } : null,
+    service: board === SERMON_BOARD ? decodeSermon(input.body ?? "")?.service ?? null : null,
+  };
+  const postId = id ?? newId();
+  const result = await db.tx<SaveResult & { before?: string[] }>(async (t) => {
+    if (!id) {
+      t.set(C.posts, postId, { board, ...common, authorId: userId, publishedAt: status === "published" ? stampNow : null, deletedAt: null, version: 1, createdAt: stampNow });
+      return { ok: true, id: postId, status, before: [] };
+    }
+    const cur = await t.get(C.posts, id);
+    if (!cur || cur.board !== board || cur.deletedAt) return { ok: false, message: "글을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다." };
     if (expectedVersion !== undefined && cur.version !== expectedVersion) return { ok: false, message: "다른 화면에서 이 글이 바뀌었습니다. 새로고침한 뒤 다시 고쳐 주세요.", conflict: true };
-    stmts.push(db.update(posts).set({ ...common, version: cur.version + 1, publishedAt: status === "published" ? cur.publishedAt ?? stamp : cur.publishedAt }).where(eq(posts.id, id)));
-    stmts.push(db.delete(postMedia).where(eq(postMedia.postId, id)));
-  } else {
-    postId = crypto.randomUUID();
-    stmts.push(db.insert(posts).values({ id: postId, board, ...common, authorId: userId, publishedAt: status === "published" ? stamp : null }));
-  }
-  imgs.forEach((i, k) => {
-    stmts.push(db.insert(postMedia).values({ postId: postId!, mediaId: mediaIds[k], sort: k }));
-    stmts.push(db.update(media).set({ alt: i.alt || null }).where(eq(media.id, mediaIds[k])));
+    const { id: _id, ...rest } = cur;
+    t.set(C.posts, id, { ...rest, ...common, version: cur.version + 1, publishedAt: status === "published" ? cur.publishedAt ?? stampNow : cur.publishedAt });
+    return { ok: true, id, status, before: ((cur.images ?? []) as PostImage[]).map((i) => i.key) };
   });
-  await db.batch(stmts);
-  return { ok: true, id: postId!, status };
+  if (!result.ok) return result;
+  const before = new Set(result.before ?? []), after = new Set(keys);
+  await bumpRefs(db, [...after].filter((k) => !before.has(k)), 1);
+  await bumpRefs(db, [...before].filter((k) => !after.has(k)), -1);
+  await rebuildBoardMeta(db, board);
+  return { ok: true, id: postId, status };
 }
 
 export async function deletePost(db: Db, board: string, id: string): Promise<boolean> {
-  const cur = await db.select({ id: posts.id }).from(posts).where(and(eq(posts.id, id), eq(posts.board, board), isNull(posts.deletedAt))).get();
-  if (!cur) return false;
-  await db.update(posts).set({ deletedAt: new Date().toISOString(), status: "hidden" }).where(eq(posts.id, id));
-  return true;
+  const ok = await db.tx(async (t) => {
+    const cur = await t.get(C.posts, id);
+    if (!cur || cur.board !== board || cur.deletedAt) return false;
+    const { id: _id, ...rest } = cur;
+    t.set(C.posts, id, { ...rest, deletedAt: stamp(), status: "hidden" });
+    return true;
+  });
+  if (ok) await rebuildBoardMeta(db, board);
+  return ok;
 }
 
 /** 게시된 글을 방문자에게 안 보이게 내린다(임시저장으로 되돌림, 글·사진은 그대로). 게시된 글이 없으면 false */
 export async function unpublishPost(db: Db, board: string, id: string): Promise<boolean> {
-  const cur = await db.select().from(posts).where(and(eq(posts.id, id), eq(posts.board, board), isNull(posts.deletedAt))).get();
-  if (!cur) return false;
-  await db.update(posts).set({ status: "draft", version: cur.version + 1, updatedAt: new Date().toISOString() }).where(eq(posts.id, id));
-  return true;
+  const ok = await db.tx(async (t) => {
+    const cur = await t.get(C.posts, id);
+    if (!cur || cur.board !== board || cur.deletedAt) return false;
+    const { id: _id, ...rest } = cur;
+    t.set(C.posts, id, { ...rest, status: "draft", version: cur.version + 1, updatedAt: stamp() });
+    return true;
+  });
+  if (ok) await rebuildBoardMeta(db, board);
+  return ok;
 }
 
 /** 관리 목록: 임시저장 포함, 삭제한 글 제외 */
 export async function listAdminPosts(db: Db, board: string) {
-  return db.select({ id: posts.id, title: posts.title, date: posts.date, status: posts.status }).from(posts)
-    .where(and(eq(posts.board, board), isNull(posts.deletedAt))).orderBy(desc(posts.date), desc(posts.createdAt)).limit(300);
+  const rows = await db.list(C.posts, { where: [["board", "==", board]], order: [["date", "desc"], ["createdAt", "desc"]], limit: 500 });
+  return rows.filter((r) => !r.deletedAt).slice(0, 300).map((r) => ({ id: r.id, title: r.title as string, date: r.date as string, status: r.status as PostDoc["status"] }));
 }
 
 export async function getAdminPost(db: Db, board: string, id: string) {
-  const post = await db.select().from(posts).where(and(eq(posts.id, id), eq(posts.board, board), isNull(posts.deletedAt))).get();
-  if (!post) return null;
-  const images = await db.select({ key: media.storageKey, alt: media.alt }).from(postMedia).innerJoin(media, eq(media.id, postMedia.mediaId)).where(eq(postMedia.postId, id)).orderBy(asc(postMedia.sort));
-  return { post, images: images.map((i) => ({ path: `/media/${i.key}`, alt: i.alt ?? "" })) };
+  const post = await db.get(C.posts, id);
+  if (!post || post.board !== board || post.deletedAt) return null;
+  return { post: post as unknown as PostDoc, images: ((post.images ?? []) as PostImage[]).map((i) => ({ path: `/media/${i.key}`, alt: i.alt ?? "" })) };
 }
 
 /** 올리고 글에 붙이지 않은 사진 정리(24시간 지난 것만). 지운 개수를 돌려준다 */
-export async function sweepPostMedia(db: Db, bucket: R2Bucket, now = Date.now(), minAgeMs = 24 * 60 * 60 * 1000): Promise<number> {
-  const rows = await db.select({ id: media.id, key: media.storageKey, thumb: media.thumbKey, at: media.createdAt }).from(media).leftJoin(postMedia, eq(postMedia.mediaId, media.id)).where(isNull(postMedia.postId));
-  const old = rows.filter((r) => r.key.startsWith("posts/") && now - new Date(r.at).getTime() > minAgeMs);
+export async function sweepPostMedia(db: Db, bucket: MediaStore, now = Date.now(), minAgeMs = 24 * 60 * 60 * 1000): Promise<number> {
+  const rows = await db.list(C.media, { where: [["refs", "<=", 0]] });
+  const old = rows.filter((r) => String(r.storageKey).startsWith("posts/") && now - new Date(r.createdAt).getTime() > minAgeMs);
   if (!old.length) return 0;
-  const keys = old.flatMap((r) => (r.thumb ? [r.key, r.thumb] : [r.key]));
-  for (let i = 0; i < keys.length; i += 100) await bucket.delete(keys.slice(i, i + 100));
-  await db.delete(media).where(inArray(media.id, old.map((r) => r.id)));
+  await bucket.delete(old.flatMap((r) => (r.thumbKey ? [r.storageKey, r.thumbKey] : [r.storageKey])));
+  await db.batch(old.map((r) => ({ op: "delete" as const, col: C.media, id: r.id })));
   return old.length;
 }
 
 /** 말씀나눔에서 이미 쓴 절기들(입력 칸 목록용). 기본 절기 목록 + 직접 입력해 저장한 절기 */
 export async function listSermonSeasons(db: Db): Promise<string[]> {
-  const rows = await db.select({ body: posts.body }).from(posts).where(and(eq(posts.board, SERMON_BOARD), isNull(posts.deletedAt))).limit(500);
-  return seasonOptions(rows.flatMap((r) => decodeSermon(r.body)?.season ?? []));
+  const rows = await db.list(C.posts, { where: [["board", "==", SERMON_BOARD]], limit: 500 });
+  return seasonOptions(rows.filter((r) => !r.deletedAt).flatMap((r) => decodeSermon(r.body)?.season ?? []));
 }

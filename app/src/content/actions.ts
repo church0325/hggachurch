@@ -2,8 +2,8 @@
 import { upgradeHero } from "./legacy";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { getDb, getEnv } from "../db/client";
-import { auditLog } from "../db/schema";
+import { getDb, getMedia } from "../db/client";
+import { audit as writeAudit } from "../server/audit";
 import { hasBoard } from "../church";
 import { getCurrentUser } from "../lib/auth/session";
 import { describeChanges, type Change } from "./diff";
@@ -11,8 +11,6 @@ import { EDIT_COOKIE, isEditMode } from "./mode";
 import { defsOfPage, getDef } from "./registry";
 import { sweepOrphans } from "./sweep";
 import { deletePost, savePost, sweepPostMedia, unpublishPost } from "./posts";
-import { findFormByCode, listAdminForms, saveForm, sweepPostFiles } from "./forms";
-import { FORM_EXTS, FORMS_BOARD, type FormExt } from "../lib/forms";
 import { discardDrafts, draftsOnPage, listDrafts, listRevisions, publishDrafts, readPublished, restoreRevisionAsDraft, saveDraft, type Db, type Fail } from "./store";
 import type { ContentValue, FieldDef } from "./types";
 
@@ -25,10 +23,9 @@ const NO: Fail = { ok: false, code: "unknown_key", message: "로그인이 필요
 /** 안내 띠·화면이 방금 바뀐 초안 상태를 바로 보도록 캐시를 비운다 */
 const fresh = () => revalidatePath("/", "layout");
 /** 쓰지 않는 사진 정리(실패해도 저장·버리기 결과에는 영향 없음) */
-const sweep = async () => { try { await sweepOrphans((await getDb()) as unknown as Db, (await getEnv()).MEDIA); } catch {} };
-const db = async () => (await getDb()) as unknown as Db;
-const audit = async (userId: string, action: string, target: string, detail?: unknown) =>
-  (await getDb()).insert(auditLog).values({ userId, action, target, detail: detail ?? null });
+const sweep = async () => { try { await sweepOrphans(await getDb(), await getMedia()); } catch {} };
+const db = async () => getDb();
+const audit = async (userId: string, action: string, target: string, detail?: unknown) => writeAudit(await getDb(), userId, action, target, detail);
 
 export async function setEditModeAction(on: boolean): Promise<{ ok: boolean }> {
   const jar = await cookies();
@@ -121,7 +118,7 @@ export async function savePostAction(board: string, input: unknown, status: stri
   const r = await savePost(await db(), String(board), input, status === "published" ? "published" : "draft", u.id, id ? String(id) : undefined, expectedVersion);
   if (r.ok) {
     await audit(u.id, id ? "post.update" : "post.create", `${board}:${r.id}`, { status: r.status });
-    try { await sweepPostMedia(await db(), (await getEnv()).MEDIA); } catch {}
+    try { await sweepPostMedia(await db(), await getMedia()); } catch {}
     fresh();
   }
   return r;
@@ -141,52 +138,4 @@ export async function deletePostAction(board: string, id: string) {
   const ok = await deletePost(await db(), String(board), String(id));
   if (ok) { await audit(u.id, "post.delete", `${board}:${id}`); fresh(); }
   return ok ? { ok: true as const } : { ok: false as const, message: "글을 찾을 수 없습니다." };
-}
-
-/** 노회 서식 한 건 저장(새 글 또는 수정). fileIds = 형식마다 하나씩 올려 둔 파일 */
-export async function saveFormAction(input: { title: string; category: string; code: string; note?: string }, fileIds: string[], status: string, id?: string, expectedVersion?: number) {
-  const u = await admin();
-  if (!u) return { ok: false as const, message: "로그인이 필요합니다." };
-  const r = await saveForm(await db(), { title: String(input?.title ?? ""), category: String(input?.category ?? ""), code: String(input?.code ?? ""), note: input?.note ? String(input.note) : undefined }, (Array.isArray(fileIds) ? fileIds : []).map(String), status === "published" ? "published" : "draft", u.id, id ? String(id) : undefined, expectedVersion);
-  if (r.ok) {
-    await audit(u.id, id ? "form.update" : "form.create", `${FORMS_BOARD}:${r.id}`, { status: r.status });
-    try { await sweepPostFiles(await db(), (await getEnv()).MEDIA); } catch {}
-    fresh();
-  }
-  return r;
-}
-
-export type BulkGroup = { category: string; code: string; title: string; fileIds: Partial<Record<FormExt, string>> };
-export type BulkResult = { code: string; title: string; ok: boolean; mode: "new" | "replace"; message?: string };
-/** 여러 서식 한꺼번에 등록: 같은 카테고리·번호가 이미 있으면 올린 형식의 파일만 바꾸고(제목·게시 상태는 그대로), 없으면 새로 게시한다 */
-export async function bulkSaveFormsAction(groups: BulkGroup[]): Promise<{ ok: false; message: string } | { ok: true; results: BulkResult[] }> {
-  const u = await admin();
-  if (!u) return { ok: false, message: "로그인이 필요합니다." };
-  if (!Array.isArray(groups) || groups.length === 0 || groups.length > 30) return { ok: false, message: "한 번에 30건까지 올릴 수 있습니다." };
-  const d = await db();
-  const results: BulkResult[] = [];
-  for (const g of groups) {
-    const category = String(g.category), code = String(g.code), title = String(g.title);
-    const exist = await findFormByCode(d, category, code);
-    const ids = Object.fromEntries(FORM_EXTS.flatMap((e) => (g.fileIds?.[e] ? [[e, String(g.fileIds[e])]] : []))) as Partial<Record<FormExt, string>>;
-    if (exist) {
-      const keep = exist.files.filter((f) => !ids[f.ext]).map((f) => f.id);
-      const full = await import("./forms").then((m) => m.getAdminForm(d, exist.id));
-      const r = await saveForm(d, { title: exist.title, category, code, note: exist.note }, [...keep, ...Object.values(ids)], exist.status === "published" ? "published" : "draft", u.id, exist.id, full?.version);
-      results.push({ code, title: exist.title, ok: r.ok, mode: "replace", message: r.ok ? undefined : r.message });
-    } else {
-      const r = await saveForm(d, { title, category, code }, Object.values(ids), "published", u.id);
-      results.push({ code, title, ok: r.ok, mode: "new", message: r.ok ? undefined : r.errors ? Object.values(r.errors).join(" ") : r.message });
-    }
-  }
-  await audit(u.id, "form.bulk", FORMS_BOARD, { count: results.filter((r) => r.ok).length });
-  try { await sweepPostFiles(d, (await getEnv()).MEDIA); } catch {}
-  fresh();
-  return { ok: true, results };
-}
-
-/** 일괄 등록 미리보기용: 이미 있는 서식의 번호·제목·가진 형식 */
-export async function listFormCodesAction(): Promise<{ category: string; code: string; title: string; exts: FormExt[] }[]> {
-  if (!(await admin())) return [];
-  return (await listAdminForms(await db())).map((r) => ({ category: r.category, code: r.code, title: r.title, exts: r.files.map((f) => f.ext) }));
 }

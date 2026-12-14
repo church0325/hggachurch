@@ -1,6 +1,5 @@
 import { featureOn } from "../../../../src/church";
 import { getDb } from "../../../../src/db/client";
-import type { Db } from "../../../../src/content/store";
 import { removeSubscription, saveSubscription } from "../../../../src/lib/push-store";
 
 export const dynamic = "force-dynamic";
@@ -19,13 +18,13 @@ export async function POST(req: Request) {
   const blocked = await guard(req); if (blocked) return blocked;
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ ok: false, message: "요청 형식이 올바르지 않습니다." }, 400);
-  const r = await saveSubscription((await getDb()) as unknown as Db, body);
+  const r = await saveSubscription(await getDb(), body);
   return json(r, r.ok ? 200 : 400);
 }
 
 export async function DELETE(req: Request) {
   const blocked = await guard(req); if (blocked) return blocked;
   const body = (await req.json().catch(() => null)) as { endpoint?: unknown } | null;
-  await removeSubscription((await getDb()) as unknown as Db, body?.endpoint);
+  await removeSubscription(await getDb(), body?.endpoint);
   return json({ ok: true });
 }

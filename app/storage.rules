@@ -1,0 +1,9 @@
+rules_version = '2';
+// 사진·영상은 서버(/media 경로)를 통해서만 읽고 쓴다. 클라이언트 직접 접근은 전부 거부한다.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -37,8 +37,8 @@ export function pngSize(b: Uint8Array): { w: number; h: number } | null {
 }
 
 /** 저장된 로고의 아이콘, 없으면 대표 색 바탕의 십자가 */
-export async function iconBytes(size: number, logoPath: string | undefined, bucket: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBufferLike> } | null> }, primary: string): Promise<Uint8Array> {
+export async function iconBytes(size: number, logoPath: string | undefined, bucket: { get(key: string): Promise<{ body: ReadableStream<Uint8Array> } | null> }, primary: string): Promise<Uint8Array> {
   const key = iconKey(logoPath, size);
   const found = key ? await bucket.get(key) : null;
-  return found ? new Uint8Array(await found.arrayBuffer()) : makeIconPng(size, primary, readableOn(primary));
+  return found ? new Uint8Array(await new Response(found.body).arrayBuffer()) : makeIconPng(size, primary, readableOn(primary));
 }

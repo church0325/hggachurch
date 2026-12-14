@@ -5,7 +5,6 @@ import { getDef } from "../src/content/registry";
 import { validateContent } from "../src/content/validate";
 
 const def = () => getDef("setting:page:mission/abroad")!;
-const seed = () => JSON.parse(readFileSync(new URL("../../seeds/_example/seed.json", import.meta.url), "utf8")).settings ?? JSON.parse(readFileSync(new URL("../../seeds/_example/seed.json", import.meta.url), "utf8"));
 
 test("안내 페이지 소개 글 다음에 '구역(제목 + 표 또는 목록)' 항목이 있고, 사진 모음 앞에 온다", () => {
   const names = def().fields.map((f) => f.name);
@@ -42,18 +41,6 @@ test("화면: 구역은 온라인 헌금과 같은 카드 디자인(배지·♥ 
   assert.match(tsx, /from "\.\/of-parts"/);
   assert.match(read("app/worship/offering/page.tsx"), /from "\.\.\/\.\.\/\.\.\/components\/site\/of-parts"/);
   assert.ok(!/function Sprig/.test(read("app/worship/offering/page.tsx")), "장식 부품은 한 곳에만 둔다");
-});
-
-test("예시 시드: 해외선교는 협력선교사 표, 국내선교는 협력교회·협력단체 목록이 기본값", () => {
-  const s = seed();
-  const abroad = s["page:mission/abroad"], domestic = s["page:mission/domestic"];
-  assert.match(abroad.lead, /^샘플교회가 함께하는 해외 선교사님들을 소개합니다\.$/);
-  assert.equal(abroad.sections[0].heading, "협력선교사");
-  assert.deepEqual(abroad.sections[0].table.head, ["선교국", "선교사"]);
-  assert.equal(abroad.sections[0].table.rows.length, 5);
-  assert.deepEqual(domestic.sections.map((x: any) => x.heading), ["협력교회", "협력단체"]);
-  assert.equal(domestic.sections[0].items.length, 6);
-  assert.equal(domestic.sections[1].items.length, 6);
 });
 
 test("선교 페이지 편집 패널에는 '성구 출처' 칸이 없고, 공동체 등 다른 안내 페이지는 그대로 있다", () => {

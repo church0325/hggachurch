@@ -18,7 +18,6 @@ export default async function Page({ params }: { params: Promise<{ slug: string[
   const { slug } = await params;
   if (!valid(slug)) notFound();
   const name = slug.join("/");
-  if (name === "presbytery") permanentRedirect("/forms"); // 예전 임시 주소(노회 안내 페이지) → 서식 게시판
   if (infoHref(name) !== `/p/${name}`) permanentRedirect(infoHref(name));
   return <InfoPageView slug={name} />;
 }

@@ -23,11 +23,6 @@ test("선교이야기는 갤러리와 같은 설정: 사진 60장·12개씩·사
   assert.equal(alt("story"), alt("gallery"));
 });
 
-test("설정 검사 스크립트의 게시판 목록은 앱과 같다", () => {
-  const m = /const BOARD_IDS = (\[[^\]]*\])/.exec(read("scripts/use-church.mjs"))!;
-  assert.deepEqual(JSON.parse(m[1]), BOARD_IDS);
-});
-
 test("목록·상세·관리 화면은 '갤러리 유형'을 한 함수로 판단한다(갤러리 글자 직접 비교 없음)", () => {
   for (const f of ["app/[board]/page.tsx", "app/[board]/[id]/page.tsx"]) {
     const src = read(f);
@@ -37,8 +32,8 @@ test("목록·상세·관리 화면은 '갤러리 유형'을 한 함수로 판�
   assert.match(read("app/admin/page.tsx"), /story:/);
 });
 
-test("예시 설정: 선교 메뉴에 '선교이야기'(/story)가 있고 게시판에 story가 있다(게시판 5개 이하)", () => {
-  const cfg = JSON.parse(read("../seeds/_example/church.config.json"));
+test("교회 설정: 선교 메뉴에 '선교이야기'(/story)가 있고 게시판에 story가 있다(게시판 5개 이하)", () => {
+  const cfg = JSON.parse(read("src/church.config.json"));
   const mission = cfg.menus.find((m: { id: string }) => m.id === "mission");
   assert.ok(mission.children.some((c: { label: string; href: string }) => c.label === "선교이야기" && c.href === "/story"));
   assert.ok(cfg.boards.includes("story") && cfg.boards.length <= 5);

@@ -3,3 +3,5 @@ allowBuilds:
   unrs-resolver: false
   esbuild: true
   workerd: true
+  protobufjs: false
+  re2: false

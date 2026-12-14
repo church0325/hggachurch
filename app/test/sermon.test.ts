@@ -9,10 +9,10 @@ import { CATEGORY_GROUP_IDS, itemsFromChildren, resolveChildren } from "../src/l
 import { decodeSermon, encodeSermon, serviceLike, sermonThumb, validateSermon } from "../src/lib/sermon";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const seed = JSON.parse(readFileSync(new URL("../../seeds/_example/church.config.json", import.meta.url), "utf8")) as { menus: { id: string; label: string; href: string; children?: { label: string; href: string }[] }[]; boards: string[] };
+const seed = JSON.parse(readFileSync(new URL("../src/church.config.json", import.meta.url), "utf8")) as { menus: { id: string; label: string; href: string; children?: { label: string; href: string }[] }[]; boards: string[] };
 
-test("메뉴: 교회소개·말씀나눔·예배안내·공동체·선교사역·커뮤니티 순서, 선교는 '선교사역'", () => {
-  assert.deepEqual(seed.menus.map((m) => m.label), ["교회소개", "말씀나눔", "예배안내", "공동체", "선교사역", "커뮤니티"]);
+test("메뉴: 교회소개·말씀나눔·예배안내·공동체·선교사역·커뮤니티 순서, 선교는 '선교사역'(셔틀버스는 기능이 켜졌을 때만 끝에 붙는다)", () => {
+  assert.deepEqual(seed.menus.filter((m) => m.id !== "shuttle").map((m) => m.label), ["교회소개", "말씀나눔", "예배안내", "공동체", "선교사역", "커뮤니티"]);
   assert.ok(seed.menus.length <= 7, "대메뉴는 최대 7개");
 });
 
@@ -22,7 +22,6 @@ test("말씀나눔 기본 하위 메뉴: 주일예배·오후예배·수요예�
   assert.deepEqual(m.children!.map((c) => c.href), ["/sermon?s=sunday", "/sermon?s=afternoon", "/sermon?s=wednesday"]);
   assert.ok(seed.boards.includes("sermon") && seed.boards.length <= 5, "게시판은 최대 5개");
   assert.ok(BOARD_IDS.includes("sermon"));
-  assert.match(read("scripts/use-church.mjs"), /"story", "sermon"\]/, "설정 검사 스크립트의 게시판 목록도 같아야 한다");
   assert.equal(BOARD_TITLES.sermon, "말씀나눔");
   assert.equal(MAX_IMAGES.sermon, 0, "사진 없음");
   assert.equal(PAGE_SIZE.sermon, 12, "4칸 × 3줄");
@@ -93,7 +92,7 @@ test("게시판 화면 연결: 말씀나눔은 ?s= 구분으로 걸러 보이고
   assert.match(page, /SermonGrid/);
   assert.match(page, /"준비 중입니다\."/);
   assert.match(page, /listPosts\(board, pageNo, year, size, service, q\)/);
-  assert.match(read("src/db/posts.ts"), /serviceLike\(service\)/);
+  assert.match(read("src/db/posts.ts"), /\["service", "==", service\]/);
 });
 
 test("카드의 재생 단추를 누르면 상세 화면에서 바로 재생된다(?play=1 → 유튜브 autoplay)", async () => {

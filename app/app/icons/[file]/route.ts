@@ -1,5 +1,5 @@
 import { church, featureOn } from "../../../src/church";
-import { getEnv } from "../../../src/db/client";
+import { getMedia } from "../../../src/db/client";
 import { getPublishedLogo } from "../../../src/db/site";
 import { ICON_SIZES, iconBytes } from "../../../src/lib/icons";
 
@@ -9,6 +9,6 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const size = Number(/^(\d{2,3})\.png$/.exec((await params).file)?.[1]);
   if (!(ICON_SIZES as readonly number[]).includes(size) || (size !== 32 && !featureOn("pwa"))) return new Response("Not found", { status: 404 });
-  const png = await iconBytes(size, await getPublishedLogo(), (await getEnv()).MEDIA, church.theme.primary);
+  const png = await iconBytes(size, await getPublishedLogo(), await getMedia(), church.theme.primary);
   return new Response(png as BodyInit, { headers: { "content-type": "image/png", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }

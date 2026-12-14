@@ -42,20 +42,21 @@ test("글자 크기 단추는 기본·크게 2개뿐이고 기본은 첫 번째,
   assert.match(read("../app/layout.tsx"), /\/\^\[12\]\$\/\.test\(s\)\?s:\/\^\[34\]\$\/\.test\(s\)\?"2":"1"/);
 });
 
-test("상단 바 오른쪽 노회(서식 게시판, 켠 교회만)·총회(새 창), ☰ 메뉴에도 같은 항목", async () => {
+test("상단 바 오른쪽 노회·총회는 바깥 사이트를 새 창으로 연다(기본 주소 포함), ☰ 메뉴에도 같은 항목", async () => {
   const { GOV_LINKS, govLinks } = await import("../src/lib/gov-links");
   assert.deepEqual(GOV_LINKS.map((l) => [l.label, l.key, l.external]), [["노회", "presbytery", true], ["총회", "assembly", true]]);
-  assert.deepEqual(govLinks({}).map((l) => [l.label, l.href]), [["총회", "https://gapck.org"]], "노회 주소가 없으면 노회는 숨고 총회는 기본 주소");
+  assert.deepEqual(govLinks({}).map((l) => [l.label, l.href]), [["노회", "https://남경기노회.kr"], ["총회", "https://gapck.org"]], "주소를 바꾸지 않으면 노회는 남경기노회, 총회는 gapck.org");
+  assert.ok(new URL("https://남경기노회.kr").hostname.startsWith("xn--"), "한글 도메인은 브라우저가 알아서 변환한다");
+  assert.ok(govLinks({}).every((l) => l.external), "둘 다 새 창");
   assert.deepEqual(govLinks({ presbytery: "https://p.example/", assembly: "https://a.example/" }).map((l) => [l.label, l.href]), [["노회", "https://p.example/"], ["총회", "https://a.example/"]]);
   const h = read("../components/site/site-header.tsx");
   assert.equal((h.match(/gov\.map/g) ?? []).length, 2, "PC 오른쪽 + ☰ 메뉴");
   assert.equal((h.match(/target: "_blank", rel: "noopener noreferrer"/g) ?? []).length, 2);
 });
 
-test("관리자 왼쪽 메뉴에 노회 묶음", async () => {
+test("관리자 왼쪽 메뉴에 노회 서식 묶음은 없다", async () => {
   const { adminNav } = await import("../src/lib/admin-nav");
-  const g = adminNav({ boards: [], titles: {}, push: false, presbytery: true }).find((x) => x.id === "presbytery");
-  assert.ok(g?.items.some((i) => i.href === "/admin/forms"));
+  assert.ok(!adminNav({ boards: [], titles: {}, push: false }).some((x) => x.id === "presbytery"));
 });
 
 test("상단 바 노회·총회: 마우스를 올리면 지연 없이 안내 말풍선이 뜬다", () => {

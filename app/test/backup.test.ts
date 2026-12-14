@@ -4,36 +4,34 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { collectBackup, EXCLUDED_TABLES, INCLUDED_TABLES } from "../src/lib/backup";
+import { C } from "../src/db/schema";
+import { collectBackup, EXCLUDED_COLLECTIONS, INCLUDED_COLLECTIONS } from "../src/lib/backup";
 import { buildArchive, planParts } from "../src/lib/backup-archive";
 import { zipParts } from "../src/lib/zip";
-import { memoryDb, seedChurch } from "./helpers-db";
+import { memoryStore, seedChurch } from "./helpers-store";
 
 const enc = new TextEncoder();
 const zipFile = (parts: Uint8Array[]) => { const f = join(mkdtempSync(join(tmpdir(), "zip-")), "a.zip"); writeFileSync(f, Buffer.concat(parts)); return f; };
 
-test("모든 표는 담을지 뺄지 정해져 있다", async () => {
-  const { query } = memoryDb();
-  const tables = (await query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")).map((r) => String(r.name)).sort();
-  assert.deepEqual([...INCLUDED_TABLES, ...EXCLUDED_TABLES].sort(), tables);
+test("모든 컬렉션은 담을지 뺄지 정해져 있다", () => {
+  assert.deepEqual([...INCLUDED_COLLECTIONS, ...EXCLUDED_COLLECTIONS].sort(), Object.values(C).sort());
 });
 
-test("비밀 정보·초안·삭제 항목은 빠지고 임시저장 글은 담는다", async () => {
-  const { db, query } = memoryDb(); seedChurch(db);
-  const out = await collectBackup(query);
+test("비밀 정보·초안·삭제 글은 빠지고 임시저장 글은 담는다", async () => {
+  const db = memoryStore(); await seedChurch(db);
+  const out = await collectBackup(db);
   assert.doesNotMatch(JSON.stringify(out), /SECRET/);
-  assert.deepEqual(Object.keys(out.tables).sort(), [...INCLUDED_TABLES].sort());
+  assert.deepEqual(Object.keys(out.tables).sort(), [...INCLUDED_COLLECTIONS].sort());
   assert.deepEqual(out.tables.posts.map((p) => p.id).sort(), ["p1", "p2"]);
-  assert.deepEqual(out.tables.list_items.map((p) => p.id), ["l1"]);
-  assert.deepEqual(out.tables.media.map((m) => m.id).sort(), ["m1", "m2"]);
-  assert.equal(out.tables.post_media.length, 2);
+  assert.deepEqual(out.tables.lists.map((p) => p.id), ["staff"]);
+  assert.deepEqual(out.tables.media.map((m) => m.id).sort(), ["posts~one.webp", "posts~two.webp"]);
   assert.deepEqual(out.siteKeys.sort(), ["site/aaa.webp", "site/bbb.webp"]);
   assert.deepEqual(out.years.map((y) => [y.year, y.bytes, y.files.map((f) => f.key)]), [["2026", 100, ["posts/one.webp", "posts/t-one.webp"]], ["2025", 200, ["posts/two.webp"]]]);
   assert.deepEqual(out.counts, { posts: 2, siteImages: 2 });
 });
 
 test("글이 없는 새 교회", async () => {
-  const out = await collectBackup(memoryDb().query);
+  const out = await collectBackup(memoryStore());
   assert.deepEqual([out.years, out.siteKeys, out.counts], [[], [], { posts: 0, siteImages: 0 }]);
 });
 

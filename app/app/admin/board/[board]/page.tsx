@@ -2,7 +2,6 @@ import { notFound, redirect } from "next/navigation";
 import { hasBoard } from "../../../../src/church";
 import { getDb } from "../../../../src/db/client";
 import { BOARD_TITLES, listAdminPosts } from "../../../../src/content/posts";
-import type { Db } from "../../../../src/content/store";
 import { getCurrentUser } from "../../../../src/lib/auth/session";
 import { AdminHead } from "../../../../components/admin/admin-head";
 import { DeletePostButton, UnpublishPostButton } from "../../../../components/admin/post-form";
@@ -16,7 +15,7 @@ export default async function BoardAdmin({ params }: { params: Promise<{ board: 
   if (!u) redirect("/admin/login");
   if (u.mustChangePin) redirect("/admin/change-pin");
   if (!hasBoard(board)) notFound();
-  const rows = await listAdminPosts((await getDb()) as unknown as Db, board);
+  const rows = await listAdminPosts(await getDb(), board);
   const title = BOARD_TITLES[board] ?? board;
   return (
     <main id="main" className="adm">

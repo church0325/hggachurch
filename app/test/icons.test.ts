@@ -6,7 +6,8 @@ import { makeIconPng } from "../src/lib/png";
 import { sweepOrphans } from "../src/content/sweep";
 import { collectBackup } from "../src/lib/backup";
 import { getDef } from "../src/content/registry";
-import { memoryDb } from "./helpers-db";
+import { C } from "../src/db/schema";
+import { memoryMedia, memoryStore } from "./helpers-store";
 
 const LOGO = "/media/site/0123456789abcdef.webp";
 
@@ -33,25 +34,26 @@ test("아이콘 응답: 로고 아이콘이 있으면 그것, 없으면 십자�
   assert.deepEqual(pngSize(png), { w: 32, h: 32 });
   assert.equal(pngSize(new Uint8Array([1, 2, 3])), null);
   const mine = new Uint8Array([9, 9, 9]);
-  const bucket = { get: async (k: string) => (k === iconKey(LOGO, 32) ? { arrayBuffer: async () => mine.buffer } : null) };
+  const bucket = { get: async (k: string) => (k === iconKey(LOGO, 32) ? { body: new Response(mine).body! } : null) };
   assert.deepEqual(await iconBytes(32, LOGO, bucket, "#123456"), mine);
   for (const logo of [undefined, "/media/site/other.webp"]) assert.deepEqual(pngSize(await iconBytes(192, logo, bucket, "#123456")), { w: 192, h: 192 });
 });
 
 test("안 쓰는 사진 정리는 쓰는 로고의 아이콘을 남긴다", async () => {
   const keys = ["site/aaa.webp", "site/aaa.icon32.png", "site/aaa.icon512.png", "site/old.webp", "site/old.icon32.png"];
-  const deleted: string[] = [];
-  const bucket = { list: async () => ({ objects: keys.map((key) => ({ key, uploaded: new Date(0) })), truncated: false }), delete: async (k: string[]) => void deleted.push(...k) };
-  const rows = [[{ v: { logo: "/media/site/aaa.webp" } }], [], [], []];
-  const db = { select: () => ({ from: async () => rows.shift() }) };
-  await sweepOrphans(db as never, bucket as never);
-  assert.deepEqual(deleted.sort(), ["site/old.icon32.png", "site/old.webp"]);
+  const bucket = memoryMedia();
+  for (const k of keys) await bucket.put(k, new Uint8Array([1]), "image/png");
+  for (const o of bucket.objects.values()) o.updated = new Date(0);
+  const db = memoryStore();
+  await db.set(C.settings, "site", { value: { logo: "/media/site/aaa.webp" } });
+  await sweepOrphans(db, bucket);
+  assert.deepEqual([...bucket.objects.keys()].sort(), ["site/aaa.icon32.png", "site/aaa.icon512.png", "site/aaa.webp"]);
 });
 
 test("백업 기본 자료에 로고 아이콘(있는 것만)이 담기고, 화면의 사진 수는 늘지 않는다", async () => {
-  const { db, query } = memoryDb();
-  db.exec(`INSERT INTO site_settings (key, value) VALUES ('site', '{"name":"새교회","logo":"/media/site/aaa.webp"}')`);
-  const out = await collectBackup(query, async (k) => k === "site/aaa.icon32.png");
+  const db = memoryStore();
+  await db.set(C.settings, "site", { value: { name: "새교회", logo: "/media/site/aaa.webp" } });
+  const out = await collectBackup(db, async (k) => k === "site/aaa.icon32.png");
   assert.deepEqual(out.siteKeys.sort(), ["site/aaa.icon32.png", "site/aaa.webp"]);
   assert.equal(out.counts.siteImages, 1);
 });

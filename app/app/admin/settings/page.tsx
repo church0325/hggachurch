@@ -41,8 +41,7 @@ export default async function Settings() {
         <h2>상단 메뉴</h2>
         <ul className="adm-menus">
           {church.menus.map((m) => <li key={m.id} data-edit-field={`hide_${m.id}`}>{m.label} — {menus?.[`hide_${m.id}`] === true ? "숨김" : "보임"}</li>)}
-          <li data-edit-field="forms_source">노회 서식 사이트 주소 — {site.formsSource ?? "연결 안 함(이 교회 안에서 서식 관리)"}</li>
-          <li data-edit-field="gov_presbytery_url">노회 사이트(상단 오른쪽 ‘노회’) — {site.govUrls.presbytery ?? "주소 없음(메뉴에 안 보임)"}</li>
+          <li data-edit-field="gov_presbytery_url">노회 사이트(상단 오른쪽 ‘노회’) — {site.govUrls.presbytery ?? "https://남경기노회.kr(기본)"}</li>
           <li data-edit-field="gov_assembly_url">총회 사이트(상단 오른쪽 ‘총회’) — {site.govUrls.assembly ?? "https://gapck.org(기본)"}</li>
         </ul>
         <p className="muted">메뉴를 숨겨도 그 아래 페이지 주소는 그대로 열립니다(주소를 아는 사람은 볼 수 있음).</p>

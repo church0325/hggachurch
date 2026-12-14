@@ -7,7 +7,6 @@ const ICON: Record<string, string> = {
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
   page: "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
-  presbytery: "M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18",
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
 };
 const Ico = ({ n }: { n: string }) => (

@@ -1,18 +1,22 @@
 node_modules
 .next
-.open-next
-.wrangler
 .DS_Store
-.dev.vars
-.last-*.json
+.env.local
 *.tsbuildinfo
+next-env.d.ts
 
-# 생성 파일(pnpm use-church가 만든다)
-app/wrangler.jsonc
-app/src/church.config.json
-app/worker-configuration.d.ts
-app/next-env.d.ts
+# Firebase 에뮬레이터·로그
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+emulator-data/
 
 # 교인 정보가 들어갈 수 있는 백업·토큰은 저장소에 넣지 않는다
 *.env
 church-backups/
+backup-*.zip
+
+# Cloudflare 잔재 / Firebase 웹 설정 메모(키 포함)
+.wrangler/
+docs/04-Firebase 설정.txt

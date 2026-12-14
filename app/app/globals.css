@@ -713,41 +713,6 @@ body.eu-open .to-top { display: none; }
 .poster-empty .poster-hint { margin: 0; padding: 36px 20px; text-align: center; color: #667085; background: #fff; border: 2px dashed color-mix(in srgb, var(--primary) 45%, #fff); border-radius: 18px; }
 .poster-empty .poster-grid { height: auto; }
 
-/* 노회 서식 게시판(/forms): 제목+검색, 건수+표시 개수, 표(번호·제목·파일). 640px 이하는 카드로 쌓는다 */
-.fm-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 8px 0 12px; }
-.fm-h { margin: 0; font-size: 1.5rem; }
-.fm-search { display: flex; gap: 8px; } .fm-search input { width: min(260px, 60vw); padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
-.fm-search button { padding: 9px 18px; border: 0; border-radius: 8px; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 600; cursor: pointer; }
-.fm-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; font-size: .9rem; }
-.fm-meta .sz-tabs { margin: 0; }
-.fm-table { border-top: 2px solid var(--text); }
-.fm-head, .fm-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 210px; gap: 12px; align-items: center; padding: 12px 10px; border-bottom: 1px solid var(--line); }
-.fm-head { background: #f3f4f6; font-weight: 700; font-size: .9rem; text-align: center; }
-.fm-code { text-align: center; color: var(--muted); font-size: .92rem; }
-.fm-title strong { font-weight: 600; } .fm-title small { display: block; color: var(--muted); font-size: .82rem; line-height: 1.4; margin-top: 2px; }
-.fm-files { display: flex; gap: 6px; justify-content: center; }
-.fm-chip { display: inline-grid; place-items: center; min-width: 54px; height: 34px; padding: 0 8px; border: 1px solid var(--primary); border-radius: 8px; font-size: .8rem; font-weight: 700; text-decoration: none; color: var(--primary); background: #fff; }
-.fm-chip:hover, .fm-chip:focus-visible { background: var(--primary); color: var(--on-primary); }
-.fm-chip.off { border-color: var(--line); color: #bbb; background: transparent; }
-@media (max-width: 640px) {
-  .fm-head { display: none; }
-  .fm-row { grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; padding: 14px 4px; }
-  .fm-code { grid-row: 1; grid-column: 1; text-align: left; font-weight: 700; color: var(--primary); }
-  .fm-title { grid-row: 1; grid-column: 2; }
-  .fm-files { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; }
-  .fm-chip { min-width: 64px; height: 40px; }
-}
-.fm-cat { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, #fff); color: var(--primary); font-size: .72rem; font-style: normal; font-weight: 700; vertical-align: 2px; }
-/* 노회 서식 표: 줄에 마우스를 올리면(또는 안의 단추에 초점이 가면) 바탕색을 옅게 표시. 터치 화면에서는 눌린 채 남지 않도록 마우스가 있을 때만 */
-.fm-row { transition: background-color .12s; }
-.fm-row:focus-within { background: color-mix(in srgb, var(--primary) 7%, #fff); }
-@media (hover: hover) { .fm-row:hover { background: color-mix(in srgb, var(--primary) 7%, #fff); } }
-/* 마우스 포인터를 따라 미끄러지는 바탕 막대(RowGlide). 켜지면 줄 자체의 호버 색은 끄고 막대가 대신 칠한다 */
-.fm-glide { position: relative; }
-.fm-glide-bar { position: absolute; left: 0; right: 0; top: 0; height: 0; opacity: 0; pointer-events: none; z-index: 0; background: color-mix(in srgb, var(--primary) 7%, #fff); transition: transform .22s cubic-bezier(.22, .8, .3, 1), height .22s cubic-bezier(.22, .8, .3, 1), opacity .18s; }
-.fm-glide-on .fm-row, .fm-glide-on .fm-head { position: relative; z-index: 1; }
-.fm-glide-on .fm-row:hover { background: transparent; }
-@media (prefers-reduced-motion: reduce) { .fm-row { transition: none; } }
 /* 교회소식 "최신 글" 카드(.nw-feature)와 주보 "이번 주 주보" 카드(.bl-latest): 홈 바로가기와 같은 굵고 짙은 테두리,
    올리면 바탕이 #ccc8c8 로 바뀌고 가운데에서 물결 두 겹이 차례로 퍼진다(quick-ripple 재사용). 마우스가 있는 화면에서만 */
 .nw-feature, .bl-latest { position: relative; isolation: isolate; overflow: hidden; border: 2px solid color-mix(in srgb, var(--primary) 45%, #000); }

@@ -1,8 +1,8 @@
-import { and, eq, isNull } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { getDb, getEnv } from "../../db/client";
-import { sessions, users } from "../../db/schema";
+import { C } from "../../db/schema";
+import { stamp } from "../../server/clock";
 import { hashSecret, randomToken } from "./crypto";
 
 export const SESSION_COOKIE = "church_session";
@@ -17,7 +17,7 @@ export type CurrentUser = { id: string; name: string; mustChangePin: boolean };
 
 export async function pepper(): Promise<string> {
   const env = await getEnv();
-  if (!env.PIN_PEPPER) throw new Error("PIN_PEPPER 비밀 값이 없습니다 (로컬은 .dev.vars, 배포는 provision이 등록)");
+  if (!env.PIN_PEPPER) throw new Error("PIN_PEPPER 비밀 값이 없습니다 (로컬은 .env.local, 배포는 Secret Manager)");
   return env.PIN_PEPPER;
 }
 
@@ -30,10 +30,10 @@ export async function startSession(userId: string): Promise<void> {
   const token = randomToken();
   const expires = new Date(Date.now() + SESSION_DAYS * DAY);
   const db = await getDb();
-  await db.insert(sessions).values({
-    id: await sessionId(token),
-    userId,
-    expiresAt: expires.toISOString(),
+  const at = stamp();
+  // expireAt(시각 형식)은 Firestore TTL 정책이 만료된 세션 문서를 자동으로 지우는 데 쓴다
+  await db.set(C.sessions, await sessionId(token), {
+    userId, createdAt: at, lastSeenAt: at, expiresAt: expires.toISOString(), expireAt: expires, revokedAt: null,
     userAgent: (await headers()).get("user-agent")?.slice(0, 300) ?? null,
   });
   (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, secure: SECURE, sameSite: "lax", path: "/", expires });
@@ -44,20 +44,17 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!token) return null;
   const db = await getDb();
   const sid = await sessionId(token);
-  const row = await db
-    .select({ session: sessions, user: users })
-    .from(sessions)
-    .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.id, sid), isNull(sessions.revokedAt)))
-    .get();
-  if (!row || !row.user.active) return null;
+  const session = await db.get(C.sessions, sid);
+  if (!session || session.revokedAt) return null;
+  const user = await db.get(C.users, session.userId);
+  if (!user || user.active === false) return null;
   const now = Date.now();
-  const lastSeen = Date.parse(row.session.lastSeenAt);
-  if (Date.parse(row.session.expiresAt) <= now || lastSeen + IDLE_DAYS * DAY <= now) return null;
+  const lastSeen = Date.parse(session.lastSeenAt);
+  if (Date.parse(session.expiresAt) <= now || lastSeen + IDLE_DAYS * DAY <= now) return null;
   if (now - lastSeen > TOUCH_INTERVAL_MS) {
-    await db.update(sessions).set({ lastSeenAt: new Date(now).toISOString() }).where(eq(sessions.id, sid));
+    await db.merge(C.sessions, sid, { lastSeenAt: new Date(now).toISOString() });
   }
-  return { id: row.user.id, name: row.user.name, mustChangePin: row.user.mustChangePin };
+  return { id: user.id, name: user.name, mustChangePin: user.mustChangePin !== false };
 }
 
 /** 한 요청 안에서 여러 번 불러도 DB는 한 번만 조회 */
@@ -68,7 +65,7 @@ export async function endSession(): Promise<void> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) {
     const db = await getDb();
-    await db.update(sessions).set({ revokedAt: new Date().toISOString() }).where(eq(sessions.id, await sessionId(token)));
+    await db.merge(C.sessions, await sessionId(token), { revokedAt: new Date().toISOString() });
   }
   jar.delete(SESSION_COOKIE);
   jar.delete("church_edit"); // 로그아웃하면 편집 보기도 끈다
@@ -79,7 +76,7 @@ export async function revokeOtherSessions(userId: string): Promise<void> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const keep = token ? await sessionId(token) : "";
   const db = await getDb();
-  const rows = await db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+  const rows = await db.list(C.sessions, { where: [["userId", "==", userId]] });
   const now = new Date().toISOString();
-  for (const r of rows) if (r.id !== keep) await db.update(sessions).set({ revokedAt: now }).where(eq(sessions.id, r.id));
+  for (const r of rows) if (r.id !== keep && !r.revokedAt) await db.merge(C.sessions, r.id, { revokedAt: now });
 }

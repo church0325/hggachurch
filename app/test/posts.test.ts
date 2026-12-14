@@ -1,30 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
-import * as schema from "../src/db/schema";
+import { C } from "../src/db/schema";
+import { memoryMedia, memoryStore } from "./helpers-store";
+import type { MemoryStore } from "../src/server/memory-store";
 import { deletePost, getAdminPost, listAdminPosts, savePost, sweepPostMedia, validatePost } from "../src/content/posts";
 import type { Db } from "../src/content/store";
 
-function testDb() {
-  const s = new DatabaseSync(":memory:");
-  s.exec(readFileSync(new URL("../migrations/0000_init.sql", import.meta.url), "utf8").replaceAll("--> statement-breakpoint", ""));
-  const run = (q: string, p: unknown[], method: string) => {
-    const st = s.prepare(q);
-    if (method === "run") { st.run(...(p as any[])); return { rows: [] as any[] }; }
-    st.setReturnArrays(true);
-    const rows = st.all(...(p as any[])) as any[];
-    return { rows: (method === "get" ? rows[0] : rows) as any };
-  };
-  return drizzle(async (q, p, m) => run(q, p, m), async (qs) => {
-    s.exec("BEGIN");
-    try { const out = qs.map((x) => run(x.sql, x.params, x.method)); s.exec("COMMIT"); return out; } catch (e) { s.exec("ROLLBACK"); throw e; }
-  }, { schema }) as unknown as Db;
-}
+const testDb = () => memoryStore();
 
-const addMedia = async (db: Db, name: string, at = new Date().toISOString()) =>
-  db.insert(schema.media).values({ storageKey: `posts/${name}.webp`, mime: "image/webp", bytes: 10, sha256: name, createdAt: at });
+const addMedia = async (db: MemoryStore, name: string, at = new Date().toISOString()) =>
+  db.set(C.media, `posts~${name}.webp`, { storageKey: `posts/${name}.webp`, thumbKey: null, mime: "image/webp", width: null, height: null, bytes: 10, sha256: name, alt: null, refs: 0, createdAt: at });
 
 test("글 검증: 필수·날짜·사진 설명(주보 제외)·중복 사진", () => {
   assert.ok(validatePost("news", { title: "제목", date: "2026-12-06" }).ok);
@@ -52,8 +37,8 @@ test("글 저장: 새 글 → 수정 → 임시저장/게시 → 삭제, 사진 
   let g = await getAdminPost(db, "gallery", id);
   assert.deepEqual(g!.images, [{ path: "/media/posts/b.webp", alt: "단체 사진" }, { path: "/media/posts/a.webp", alt: "점심" }]);
   assert.equal(g!.post.status, "draft"); assert.equal(g!.post.publishedAt, null);
-  const cover = await db.select().from(schema.media).all();
-  assert.equal(g!.post.coverMediaId, cover.find((m) => m.storageKey === "posts/b.webp")!.id);
+  assert.equal(g!.post.cover?.key, "posts/b.webp");
+  assert.equal(g!.post.photoCount, 2);
   const u = await savePost(db, "gallery", { title: "야유회(수정)", date: "2026-12-06", images: [{ path: "/media/posts/a.webp", alt: "점심 식사" }] }, "published", "u1", id, 1);
   assert.ok(u.ok);
   g = await getAdminPost(db, "gallery", id);
@@ -79,12 +64,28 @@ test("글 저장: 올리지 않은 사진·다른 게시판 글은 거절", asyn
 });
 
 test("사진 정리: 글에 안 붙은 24시간 지난 사진만 지운다", async () => {
-  const db = testDb();
+  const db = testDb(), bucket = memoryMedia();
   const old = new Date(Date.now() - 48 * 3600e3).toISOString();
   await addMedia(db, "used", old); await addMedia(db, "orphan-old", old); await addMedia(db, "orphan-new");
+  for (const n of ["used", "orphan-old", "orphan-new"]) await bucket.put(`posts/${n}.webp`, new Uint8Array([1]), "image/webp");
   await savePost(db, "news", { title: "t", date: "2026-12-06", images: [{ path: "/media/posts/used.webp", alt: "x" }] }, "published", "u1");
-  const deleted: string[] = [];
-  const n = await sweepPostMedia(db, { delete: async (k: string[]) => { deleted.push(...k); } } as unknown as R2Bucket);
-  assert.equal(n, 1); assert.deepEqual(deleted, ["posts/orphan-old.webp"]);
-  assert.equal((await db.select().from(schema.media).all()).length, 2);
+  const n = await sweepPostMedia(db, bucket);
+  assert.equal(n, 1);
+  assert.equal(await bucket.head("posts/orphan-old.webp"), null);
+  assert.ok(await bucket.head("posts/used.webp"));
+  assert.equal((await db.list(C.media)).length, 2);
+});
+
+test("글에서 뺀 사진은 정리 대상이 되고, 다른 글이 쓰는 사진은 남는다", async () => {
+  const db = testDb(), bucket = memoryMedia();
+  const old = new Date(Date.now() - 48 * 3600e3).toISOString();
+  await addMedia(db, "shared", old); await addMedia(db, "solo", old);
+  for (const n of ["shared", "solo"]) await bucket.put(`posts/${n}.webp`, new Uint8Array([1]), "image/webp");
+  const img = (n: string) => ({ path: `/media/posts/${n}.webp`, alt: "x" });
+  const a = await savePost(db, "gallery", { title: "a", date: "2026-12-06", images: [img("shared"), img("solo")] }, "published", "u1");
+  await savePost(db, "gallery", { title: "b", date: "2026-12-06", images: [img("shared")] }, "published", "u1");
+  await savePost(db, "gallery", { title: "a", date: "2026-12-06", images: [] }, "published", "u1", (a as { id: string }).id, 1);
+  assert.equal(await sweepPostMedia(db, bucket), 1);
+  assert.equal(await bucket.head("posts/solo.webp"), null);
+  assert.ok(await bucket.head("posts/shared.webp"));
 });

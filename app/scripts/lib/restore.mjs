@@ -1,12 +1,11 @@
-// 백업 ZIP 읽기와 복원 SQL(docs/13 §4.5). ZIP은 관리자 화면이 만든 무압축 형식만 읽는다.
+// 백업 ZIP 읽기(docs/13 §4.5). 문서를 되돌려 넣는 일은 src/lib/restore.ts 가 한다. ZIP은 관리자 화면이 만든 무압축 형식만 읽는다.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { crc32 } from "node:zlib";
 
-/** 담는 표. 삽입 순서(외래키: media·posts 다음에 post_media). src/lib/backup.ts의 INCLUDED_TABLES와 같아야 한다 */
-const ORDER = ["site_settings", "list_items", "blocks", "media", "posts", "post_media", "post_files"];
+const FORMAT = 2; // src/lib/backup.ts 의 BACKUP_FORMAT 과 같아야 한다
 // 폴더 이름은 점으로 시작할 수 없어 '..'로 밖을 가리킬 수 없다
-const MEDIA_NAME = /^media\/((?:site|posts|files)(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)+)$/;
+const MEDIA_NAME = /^media\/((?:site|posts)(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)+)$/;
 
 export function readZip(file) {
   const buf = readFileSync(file), name = path.basename(file);
@@ -43,7 +42,7 @@ export function loadBackup(paths, churchId) {
       if (!manifest || typeof manifest !== "object") throw new Error();
       if (manifest.kind === "base") data = JSON.parse(zip.get("data.json").toString("utf8"));
     } catch { throw new Error(`백업 파일이 아니거나 깨졌습니다(파일이 없는 경우 포함): ${name}`); }
-    if (manifest.format !== 1) throw new Error(`지원하지 않는 백업 형식입니다: ${name}`);
+    if (manifest.format !== FORMAT) throw new Error(`지원하지 않는 백업 형식입니다: ${name}`);
     if (manifest.church !== churchId) throw new Error(`${name}은 교회 '${manifest.church}'의 백업입니다. 지금 교회는 '${churchId}'입니다.`);
     if (manifest.kind === "base") { bases++; tables = data?.tables; }
     for (const [entry, bytes] of zip) {
@@ -54,59 +53,17 @@ export function loadBackup(paths, churchId) {
     }
   }
   if (bases !== 1 || !tables) throw new Error(`기본 자료 파일(backup-…-base-….zip)이 정확히 1개 필요합니다(지금 ${bases}개).`);
-  const wanted = new Set([...JSON.stringify([tables.site_settings, tables.list_items, tables.blocks]).matchAll(/\/media\/(site\/[A-Za-z0-9._-]+)/g)].map((m) => m[1]));
-  for (const m of tables.media ?? []) for (const k of [m.storage_key, m.thumb_key]) if (k) wanted.add(k);
-  for (const f of tables.post_files ?? []) if (f.storage_key) wanted.add(f.storage_key);
+  const wanted = new Set([...JSON.stringify([tables.settings, tables.lists]).matchAll(/\/media\/(site\/[A-Za-z0-9._-]+)/g)].map((m) => m[1]));
+  for (const m of tables.media ?? []) for (const k of [m.storageKey, m.thumbKey]) if (k) wanted.add(k);
   return { tables, media, missing: [...wanted].filter((k) => !media.has(k)) };
 }
 
-const value = (v) => (v === null || v === undefined ? "NULL" : typeof v === "number" ? String(v) : `'${String(v).replaceAll("'", "''")}'`);
-
-// D1은 문장 하나가 10만 바이트를 넘으면 거절한다. 긴 값은 비워 넣은 뒤 조각을 이어 붙인다
-const MAX_STATEMENT = 90_000;
-const CHUNK_CHARS = 20_000; // 글자당 최대 3바이트(또는 따옴표 2바이트)라 한도 안
-const KEY_COLUMNS = { site_settings: ["key"], list_items: ["id"], blocks: ["id"], media: ["id"], posts: ["id"], post_media: ["post_id", "media_id"], post_files: ["id"] };
-
-function chunks(text) {
-  const out = [];
-  for (let i = 0; i < text.length; ) {
-    let end = Math.min(i + CHUNK_CHARS, text.length);
-    const last = text.charCodeAt(end - 1);
-    if (end < text.length && last >= 0xd800 && last <= 0xdbff) end--; // 이모지 가운데를 자르지 않는다
-    out.push(text.slice(i, end));
-    i = end;
-  }
-  return out;
-}
-
-function insertRow(table, row) {
-  const cols = Object.keys(row);
-  if (!cols.every((c) => /^[a-z_0-9]+$/.test(c))) throw new Error(`잘못된 열 이름: ${table}`);
-  const insert = (r) => `INSERT OR REPLACE INTO ${table} (${cols.join(", ")}) VALUES (${cols.map((c) => value(r[c])).join(", ")});`;
-  const whole = insert(row);
-  if (Buffer.byteLength(whole) < MAX_STATEMENT) return [whole];
-  const long = cols.filter((c) => typeof row[c] === "string" && row[c].length > 1000 && !KEY_COLUMNS[table].includes(c));
-  const where = KEY_COLUMNS[table].map((c) => `${c} = ${value(row[c])}`).join(" AND ");
-  return [insert({ ...row, ...Object.fromEntries(long.map((c) => [c, ""])) }),
-    ...long.flatMap((c) => chunks(row[c]).map((part) => `UPDATE ${table} SET ${c} = ${c} || ${value(part)} WHERE ${where};`))];
-}
-
-export function restoreStatements(tables, { replace }) {
-  const unknown = Object.keys(tables).filter((t) => !ORDER.includes(t));
-  if (unknown.length) throw new Error(`복원 대상이 아닌 표: ${unknown.join(", ")}`);
-  const sql = replace ? [...ORDER].reverse().map((t) => `DELETE FROM ${t};`) : [];
-  for (const t of ORDER) for (const row of tables[t] ?? []) sql.push(...insertRow(t, row));
-  return sql;
-}
-
-export const restoreSql = (tables, options) => restoreStatements(tables, options).join("\n") + "\n";
-
-export function withRetry(fn, waitMs = 3000, tries = 3) {
+export async function withRetry(fn, waitMs = 3000, tries = 3) {
   for (let attempt = 1; ; attempt++) {
-    try { return fn(); }
+    try { return await fn(); }
     catch (e) {
       if (attempt >= tries) throw e;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+      await new Promise((r) => setTimeout(r, waitMs));
     }
   }
 }

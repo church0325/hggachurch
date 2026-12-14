@@ -62,15 +62,10 @@ test("오시는 길 화면: 약도·차량운행 탭, 약도는 지도+주소 �
   assert.match(css, /\.car-table[^{]*tbody tr:hover/);
 });
 
-test("옛 /shuttle 화면은 오시는 길의 차량운행 탭으로 영구 이동하고, 예시 설정에서 셔틀 메뉴·옵션이 빠졌다", () => {
+test("옛 /shuttle 화면은 오시는 길의 차량운행 탭으로 영구 이동한다", () => {
   const src = read("../app/shuttle/page.tsx");
   assert.match(src, /permanentRedirect\("\/about\/location\?tab=shuttle"\)/);
   assert.doesNotMatch(src, /구현은 M5/);
-  for (const s of ["_example", "_example2"]) {
-    const cfg = read(`../../seeds/${s}/church.config.json`);
-    assert.doesNotMatch(cfg, /shuttle/);
-    JSON.parse(cfg);
-  }
   assert.ok(existsSync(new URL("../app/shuttle/page.tsx", import.meta.url)));
 });
 

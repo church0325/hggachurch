@@ -1,0 +1,22 @@
+# Firebase App Hosting 설정(docs/05 §3.1·§3.5). 비밀값은 Secret Manager 에 한 번 만들고 여기서 이름으로만 참조한다.
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  minInstances: 0
+  maxInstances: 2   # 설정·목록 메모리 캐시가 인스턴스마다 따로이므로 작게 둔다
+  concurrency: 80
+
+env:
+  - variable: FIREBASE_PROJECT
+    value: hggachurch
+  - variable: STORAGE_BUCKET
+    value: hggachurch.firebasestorage.app
+  - variable: PIN_PEPPER
+    secret: PIN_PEPPER
+  - variable: SESSION_SECRET
+    secret: SESSION_SECRET
+  # 웹 푸시를 켠 경우에만(church.config.json 의 features.push):
+  # - variable: VAPID_PUBLIC_KEY
+  #   value: <공개키>
+  # - variable: VAPID_PRIVATE_KEY
+  #   secret: VAPID_PRIVATE_KEY

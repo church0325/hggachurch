@@ -72,25 +72,10 @@ test("보내기: 헤더·본문 형식, 404/410은 구독 만료로 표시", asy
   assert.equal((await sendPush(sub, { title: "t", body: "b" }, vapid, mk(500))).gone, false);
 });
 
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
-import * as schema from "../src/db/schema";
-import type { Db } from "../src/content/store";
+import { memoryStore } from "./helpers-store";
 import { CHUNK, MAX_SUBSCRIPTIONS, recentLogs, saveSubscription, sendChunk, startSend, subscriberCount, validateMessage } from "../src/lib/push-store";
 
-function testDb() {
-  const s = new DatabaseSync(":memory:");
-  for (const f of ["0000_init.sql", "0001_steep_shocker.sql"]) s.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8").replaceAll("--> statement-breakpoint", ""));
-  const run = (q: string, p: unknown[], method: string) => {
-    const st = s.prepare(q);
-    if (method === "run") { st.run(...(p as any[])); return { rows: [] as any[] }; }
-    st.setReturnArrays(true);
-    const rows = st.all(...(p as any[])) as any[];
-    return { rows: (method === "get" ? rows[0] : rows) as any };
-  };
-  return drizzle(async (q, p, m) => run(q, p, m), async (qs) => { s.exec("BEGIN"); try { const o = qs.map((x) => run(x.sql, x.params, x.method)); s.exec("COMMIT"); return o; } catch (e) { s.exec("ROLLBACK"); throw e; } }, { schema }) as unknown as Db;
-}
+const testDb = () => memoryStore();
 const keys = () => { const r = newReceiver(); return { p256dh: r.pub.toString("base64url"), auth: b64u.enc(r.auth) }; };
 
 test("구독 저장: 형식·주소·중복(갱신)·총 개수 제한", async () => {

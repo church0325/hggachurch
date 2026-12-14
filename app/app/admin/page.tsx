@@ -13,7 +13,6 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "관리자" };
 
 export default async function AdminHome() {
-  const presbytery = (await getSite()).presbytery;
   const user = await getCurrentUser();
   if (!user) redirect("/admin/login");
   if (user.mustChangePin) redirect("/admin/change-pin"); // 초기 번호 상태에서는 관리 화면을 쓸 수 없다
@@ -45,21 +44,6 @@ export default async function AdminHome() {
           </li>
         ))}
       </ul>
-
-      {presbytery && (
-        <>
-          <h2>노회 서식</h2>
-          <ul className="adm-list">
-            <li>
-              <AdminIcon name="bulletin" />
-              <div className="adm-item"><strong>서식 올리기·고치기</strong><span>한글(hwp·hwpx)·PDF 서식을 올리고 지우기</span></div>
-              <a className="btn" href="/admin/forms/edit" aria-label="새 서식 올리기">+ 새 서식</a>
-              <a className="btn ghost" href="/admin/forms">서식 목록</a>
-              <a className="btn ghost" href="/admin/forms/bulk">여러 개 올리기</a>
-            </li>
-          </ul>
-        </>
-      )}
 
       <h2>사이트 관리</h2>
       <ul className="adm-list">

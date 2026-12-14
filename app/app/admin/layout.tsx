@@ -17,7 +17,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user || user.mustChangePin) return children;
-  const groups = adminNav({ boards: church.boards, titles: BOARD_TITLES, push: featureOn("push"), presbytery: (await getSite()).presbytery });
+  const groups = adminNav({ boards: church.boards, titles: BOARD_TITLES, push: featureOn("push") });
   return (
     <div className="adm-shell">
       <AdminSidebar groups={groups}>

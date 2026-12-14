@@ -2,19 +2,12 @@
 export type NavItem = { href: string; label: string; add?: { href: string; label: string } };
 export type NavGroup = { id: string; label: string; icon: string; items: NavItem[] };
 
-export function adminNav(o: { boards: string[]; titles: Record<string, string>; push: boolean; presbytery?: boolean }): NavGroup[] {
+export function adminNav(o: { boards: string[]; titles: Record<string, string>; push: boolean }): NavGroup[] {
   return [
     {
       id: "posts", label: "글 올리기", icon: "news",
       items: o.boards.map((b) => ({ href: `/admin/board/${b}`, label: o.titles[b] ?? b, add: { href: `/admin/board/${b}/edit`, label: "+ 새 글" } })),
     },
-    ...(o.presbytery ? [{
-      id: "presbytery", label: "노회 서식", icon: "presbytery",
-      items: [
-        { href: "/admin/forms", label: "서식 관리", add: { href: "/admin/forms/edit", label: "+ 새 서식" } },
-        { href: "/admin/forms/bulk", label: "여러 개 한꺼번에 올리기" },
-      ],
-    }] : []),
     {
       id: "site", label: "사이트 관리", icon: "settings",
       items: [

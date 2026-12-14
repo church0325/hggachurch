@@ -131,7 +131,7 @@ const defs: ContentDef[] = [
     storage: { kind: "setting", key: "menus" },
     fields: [
       ...church.menus.map((m): FieldDef => ({ name: `hide_${m.id}`, label: `${m.label} 메뉴 숨기기`, type: "toggle" })),
-      { name: "gov_presbytery_url", label: "노회 사이트 주소(https://… 를 넣으면 상단 ‘노회’가 새 창으로 열립니다. 비우면 ‘노회’가 보이지 않습니다)", type: "text", max: 300, placeholder: "https://", pattern: { re: "^https://[^\\s\\\\]+$", message: "https:// 로 시작하는 주소를 넣어 주세요." } },
+      { name: "gov_presbytery_url", label: "노회 사이트 주소(https://… 상단 ‘노회’가 새 창으로 열립니다. 비우면 https://남경기노회.kr)", type: "text", max: 300, placeholder: "https://남경기노회.kr", pattern: { re: "^https://[^\\s\\\\]+$", message: "https:// 로 시작하는 주소를 넣어 주세요." } },
       { name: "gov_assembly_url", label: "총회 사이트 주소(https://… 비우면 https://gapck.org)", type: "text", max: 300, placeholder: "https://gapck.org", pattern: { re: "^https://[^\\s\\\\]+$", message: "https:// 로 시작하는 주소를 넣어 주세요." } },
     ],
   },
@@ -331,19 +331,7 @@ const defs: ContentDef[] = [
   },
 ];
 
-/** 노회 서식 게시판(/forms)의 색 띠: 상단 메뉴가 아니라 고정 묶음이라 따로 등록한다 */
-const presbyteryBanner: ContentDef = {
-  key: "setting:banner:presbytery",
-  label: "색 띠 (노회)",
-  pagePath: "/forms",
-  storage: { kind: "setting", key: "banner:presbytery" },
-  fallback: { en: bannerEnglish("presbytery") },
-  fields: [
-    { name: "en", label: "영문 이름(노회 아래에 보임, 비우면 기본값)", type: "text", max: 60 },
-    { name: "image", label: "배경 사진(노회 서식의 모든 화면에 보임, 비우면 대표 색)", type: "image", maxSide: 2400 },
-  ],
-};
-defs.push(...subpageDefs, ...bannerDefs, presbyteryBanner); // 화면 내용 항목 뒤에 보이게 맨 끝에 둔다
+defs.push(...subpageDefs, ...bannerDefs); // 화면 내용 항목 뒤에 보이게 맨 끝에 둔다
 
 for (const d of defs) if (d.key !== contentKeyOf(d.storage)) throw new Error(`레지스트리 키 불일치: ${d.key}`);
 

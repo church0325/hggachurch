@@ -1,30 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
-import * as schema from "../src/db/schema";
+import { C } from "../src/db/schema";
+import { memoryStore } from "./helpers-store";
 import { describeChanges } from "../src/content/diff";
 import { hashValue, stableStringify } from "../src/content/hash";
 import { getDef } from "../src/content/registry";
 import { discardDrafts, draftsOnPage, listDrafts, listRevisions, publishDrafts, readDraft, readPublished, REVISION_KEEP, restoreRevisionAsDraft, saveDraft, type Db } from "../src/content/store";
 import { validateContent } from "../src/content/validate";
 
-function testDb() {
-  const s = new DatabaseSync(":memory:");
-  s.exec(readFileSync(new URL("../migrations/0000_init.sql", import.meta.url), "utf8").replaceAll("--> statement-breakpoint", ""));
-  const run = (q: string, p: unknown[], method: string) => {
-    const st = s.prepare(q);
-    if (method === "run") { st.run(...(p as any[])); return { rows: [] as any[] }; }
-    st.setReturnArrays(true);
-    const rows = st.all(...(p as any[])) as any[];
-    return { rows: (method === "get" ? rows[0] : rows) as any };
-  };
-  return drizzle(async (q, p, m) => run(q, p, m), async (qs) => {
-    s.exec("BEGIN");
-    try { const out = qs.map((x) => run(x.sql, x.params, x.method)); s.exec("COMMIT"); return out; } catch (e) { s.exec("ROLLBACK"); throw e; }
-  }, { schema }) as unknown as Db;
-}
+const testDb = () => memoryStore();
 
 const GREETING = "setting:greeting";
 const STAFF = "list:staff";
@@ -97,7 +81,7 @@ test("충돌: 오래된 버전으로 저장하면 거절, 저장 사이에 게�
   const stale = await saveDraft(db, GREETING, { ...good, title: "다른 창" }, 0, "u1");
   assert.ok(!stale.ok && stale.code === "conflict");
   // 편집 중에 게시본이 바뀐 상황: 초안의 baseHash와 현재 게시본이 어긋남
-  await db.insert(schema.siteSettings).values({ key: "greeting", value: { body: "누가 직접 바꿈" } });
+  await db.set(C.settings, "greeting", { value: { body: "누가 직접 바꿈" } });
   const p = await publishDrafts(db, "/about", "u1");
   assert.ok(!p.ok && p.code === "conflict");
   assert.equal((await readPublished(db, getDef(GREETING)!) as any).body, "누가 직접 바꿈");

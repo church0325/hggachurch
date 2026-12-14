@@ -1,30 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
-import * as schema from "../src/db/schema";
+import { memoryStore } from "./helpers-store";
 import { getAdminPost, listAdminPosts, savePost, unpublishPost } from "../src/content/posts";
 import type { Db } from "../src/content/store";
 import { afterSave, postButtons, TOAST_MS } from "../src/lib/post-flow";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
-function testDb() {
-  const s = new DatabaseSync(":memory:");
-  s.exec(readFileSync(new URL("../migrations/0000_init.sql", import.meta.url), "utf8").replaceAll("--> statement-breakpoint", ""));
-  const run = (q: string, p: unknown[], method: string) => {
-    const st = s.prepare(q);
-    if (method === "run") { st.run(...(p as any[])); return { rows: [] as any[] }; }
-    st.setReturnArrays(true);
-    const rows = st.all(...(p as any[])) as any[];
-    return { rows: (method === "get" ? rows[0] : rows) as any };
-  };
-  return drizzle(async (q, p, m) => run(q, p, m), async (qs) => {
-    s.exec("BEGIN");
-    try { const out = qs.map((x) => run(x.sql, x.params, x.method)); s.exec("COMMIT"); return out; } catch (e) { s.exec("ROLLBACK"); throw e; }
-  }, { schema }) as unknown as Db;
-}
+const testDb = () => memoryStore();
 
 test("단추 구성: 게시된 글 고치기는 '고쳐서 게시하기' 하나, 새 글·임시저장 글은 게시하기 + 임시저장", () => {
   assert.deepEqual(postButtons({ id: "p1", status: "published" }), { publishLabel: "고쳐서 게시하기", showDraft: false });

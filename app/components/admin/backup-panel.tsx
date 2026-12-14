@@ -13,8 +13,7 @@ async function loadListing(): Promise<Listing> {
 }
 
 async function fetchFile(key: string) {
-  // 노회 서식 파일(files/…)은 공개 주소가 없어 관리자 전용 경로로 받는다
-  const res = await fetch(key.startsWith("files/") ? `/api/admin/backup-file?key=${encodeURIComponent(key)}` : `/media/${key}`);
+  const res = await fetch(`/media/${key}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
@@ -47,13 +46,13 @@ export function BackupPanel() {
       const fresh = await loadListing(); // 누른 시점의 내용을 담는다
       setList(fresh);
       const day = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" }).replaceAll("-", "");
-      const files = year ? (fresh.years.find((y) => y.year === year)?.files ?? []) : [...fresh.siteKeys, ...(fresh.docKeys ?? [])].map((key) => ({ key, bytes: 0 }));
+      const files = year ? (fresh.years.find((y) => y.year === year)?.files ?? []) : fresh.siteKeys.map((key) => ({ key, bytes: 0 }));
       const chunks = year ? planParts(files) : [files];
       const missing: string[] = [];
       for (const [i, chunk] of chunks.entries()) {
         const part = chunks.length > 1 ? `${i + 1}부 ` : "";
         const out = await buildArchive({
-          manifest: { format: 1, church: fresh.church, kind: year ? "photos" : "base", year, part: i + 1, parts: chunks.length, createdAt: new Date().toISOString() },
+          manifest: { format: 2, church: fresh.church, kind: year ? "photos" : "base", year, part: i + 1, parts: chunks.length, createdAt: new Date().toISOString() },
           data: year ? undefined : { tables: fresh.tables },
           keys: chunk.map((f) => f.key),
           fetchFile,

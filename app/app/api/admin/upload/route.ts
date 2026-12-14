@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
-import { getDb, getEnv } from "../../../../src/db/client";
-import { media } from "../../../../src/db/schema";
+import { getDb, getMedia } from "../../../../src/db/client";
+import { C } from "../../../../src/db/schema";
+import { docId, stamp } from "../../../../src/server/clock";
 import { MAX_UPLOAD, MAX_VIDEO, sha256Hex, siteKey, sniffImage, sniffMp4 } from "../../../../src/content/image";
 import { getCurrentUser } from "../../../../src/lib/auth/session";
 import { ICON_SIZES, iconKey, pngSize } from "../../../../src/lib/icons";
@@ -23,8 +23,8 @@ export async function POST(req: Request) {
     if (vb.byteLength === 0 || vb.byteLength > MAX_VIDEO) return json({ ok: false, message: `영상이 너무 큽니다. ${MAX_VIDEO / 1024 / 1024}MB 이하로 줄여서 올려 주세요.` }, 413);
     if (!sniffMp4(new Uint8Array(vb))) return json({ ok: false, message: "MP4 영상 파일만 올릴 수 있습니다." }, 415);
     const vkey = siteKey(await sha256Hex(vb), "mp4");
-    const venv = await getEnv();
-    if (!(await venv.MEDIA.head(vkey))) await venv.MEDIA.put(vkey, vb, { httpMetadata: { contentType: "video/mp4" } });
+    const vstore = await getMedia();
+    if (!(await vstore.head(vkey))) await vstore.put(vkey, new Uint8Array(vb), "video/mp4");
     return json({ ok: true, path: `/media/${vkey}` });
   }
   if (len > MAX_UPLOAD) return json({ ok: false, message: "사진이 너무 큽니다. 다른 사진으로 시도해 주세요." }, 413);
@@ -35,32 +35,32 @@ export async function POST(req: Request) {
   const sha = await sha256Hex(bytes);
   const url = new URL(req.url);
   const mode = url.searchParams.get("kind"); // 없음: 고정 페이지 사진(site/), post: 게시판 사진, thumb: 게시판 사진의 작은 그림
-  const env = await getEnv();
+  const store = await getMedia();
   if (mode === "icon") {
     // 로고에서 만든 아이콘: 이름은 서버가 로고 이름에서 정하고, 크기가 맞는 PNG만 받는다
     const size = Number(url.searchParams.get("size")), logo = url.searchParams.get("for") ?? "";
     const key = (ICON_SIZES as readonly number[]).includes(size) ? iconKey(logo, size) : null;
     const dim = pngSize(new Uint8Array(bytes));
-    if (!key || dim?.w !== size || dim.h !== size || !(await env.MEDIA.head(logo.slice("/media/".length)))) return json({ ok: false, message: "허용되지 않은 요청입니다." }, 400);
-    await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "image/png" } });
+    if (!key || dim?.w !== size || dim.h !== size || !(await store.head(logo.slice("/media/".length)))) return json({ ok: false, message: "허용되지 않은 요청입니다." }, 400);
+    await store.put(key, new Uint8Array(bytes), "image/png");
     return json({ ok: true, path: `/media/${key}` });
   }
   if (mode === "post" || mode === "thumb") {
     const dim = (n: string) => { const v = Number(url.searchParams.get(n)); return Number.isInteger(v) && v > 0 && v < 20000 ? v : null; };
     const key = mode === "post" ? `posts/${sha.slice(0, 32)}.${kind.ext}` : `posts/t-${sha.slice(0, 32)}.${kind.ext}`;
-    if (!(await env.MEDIA.head(key))) await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: kind.mime } });
+    if (!(await store.head(key))) await store.put(key, new Uint8Array(bytes), kind.mime);
     const db = await getDb();
     if (mode === "post") {
-      const have = await db.select({ id: media.id }).from(media).where(eq(media.storageKey, key)).get();
-      if (!have) await db.insert(media).values({ storageKey: key, mime: kind.mime, width: dim("w"), height: dim("h"), bytes: bytes.byteLength, sha256: sha });
+      if (!(await db.get(C.media, docId(key)))) await db.set(C.media, docId(key), { storageKey: key, thumbKey: null, mime: kind.mime, width: dim("w"), height: dim("h"), bytes: bytes.byteLength, sha256: sha, alt: null, refs: 0, createdAt: stamp() });
     } else {
       const forPath = url.searchParams.get("for") ?? "";
       if (!/^\/media\/posts\/[A-Za-z0-9._-]{1,200}$/.test(forPath)) return json({ ok: false, message: "허용되지 않은 요청입니다." }, 400);
-      await db.update(media).set({ thumbKey: key }).where(eq(media.storageKey, forPath.replace("/media/", "")));
+      const base = docId(forPath.replace("/media/", ""));
+      if (await db.get(C.media, base)) await db.merge(C.media, base, { thumbKey: key });
     }
     return json({ ok: true, path: `/media/${key}` });
   }
   const key = siteKey(sha, kind.ext);
-  if (!(await env.MEDIA.head(key))) await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: kind.mime } });
+  if (!(await store.head(key))) await store.put(key, new Uint8Array(bytes), kind.mime);
   return json({ ok: true, path: `/media/${key}` });
 }

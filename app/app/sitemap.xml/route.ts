@@ -1,7 +1,6 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
 import { church } from "../../src/church";
 import { getDb } from "../../src/db/client";
-import { posts } from "../../src/db/schema";
+import { C } from "../../src/db/schema";
 import { getSite } from "../../src/db/site";
 import { getOrigin } from "../../src/lib/origin";
 
@@ -20,9 +19,8 @@ export async function GET() {
   const urls: { loc: string; lastmod?: string }[] = [...paths].map((p) => ({ loc: origin + p }));
   const db = await getDb();
   for (const b of church.boards) {
-    const rows = await db.select({ id: posts.id, updatedAt: posts.updatedAt }).from(posts)
-      .where(and(eq(posts.board, b), eq(posts.status, "published"), isNull(posts.deletedAt))).orderBy(desc(posts.date)).limit(500);
-    for (const r of rows) urls.push({ loc: `${origin}/${b}/${r.id}`, lastmod: r.updatedAt?.slice(0, 10) });
+    const rows = await db.list(C.posts, { where: [["board", "==", b], ["status", "==", "published"]], order: [["date", "desc"], ["createdAt", "desc"]], limit: 500 });
+    for (const r of rows) urls.push({ loc: `${origin}/${b}/${r.id}`, lastmod: (r.updatedAt as string | undefined)?.slice(0, 10) });
   }
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });

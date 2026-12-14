@@ -1,10 +1,9 @@
 import { cache } from "react";
-import { eq } from "drizzle-orm";
+import { cached } from "../server/cache";
 import { getDb } from "./client";
-import { siteSettings } from "./schema";
+import { C } from "./schema";
 import { church, visibleMenus, type MenuItem } from "../church";
 import { getSetting } from "./content";
-import { sourceProblem } from "../lib/forms-source";
 import { EDITABLE_GROUP_IDS, pathOnly, resolveChildren, SUBPAGE_GROUP_IDS, subpagesKey, type SubpagesValue } from "../lib/subpages";
 
 type SiteSetting = { name?: string; denomination?: string; tagline?: string; postcode?: string; phone?: string; address?: string; fax?: string; email?: string; youtube?: string; band?: string; founded?: string; logo?: string; logoAlt?: string };
@@ -35,18 +34,14 @@ export const getSite = cache(async () => {
     founded: s?.founded || church.founded,
     logo: logoSrc ? { src: logoSrc, alt: s?.logoAlt || church.logo?.alt || name } : undefined,
     menus,
-    /** 노회 서식 사용 여부(관리자 "교회 기본 설정"의 상단 메뉴 칸). 기본은 꺼짐 */
-    presbytery: false, // new01: 서식 게시판은 쓰지 않는다
     govUrls: { presbytery: httpsOnly(typeof m?.gov_presbytery_url === "string" ? m.gov_presbytery_url.trim() : undefined), assembly: httpsOnly(typeof m?.gov_assembly_url === "string" ? m.gov_assembly_url.trim() : undefined) },
-    /** 노회 서식 사이트(forms.json) 주소. 비어 있으면 이 교회 안에서 서식을 관리한다(계약 docs/19 §5.1) */
-    formsSource: typeof m?.forms_source === "string" && m.forms_source.trim() && !sourceProblem(m.forms_source.trim()) ? m.forms_source.trim() : undefined,
   };
 });
 
 /** 저장(게시)된 로고만. 아이콘은 편집 중 초안을 따르지 않는다 */
 export async function getPublishedLogo(): Promise<string | undefined> {
-  const row = await (await getDb()).select().from(siteSettings).where(eq(siteSettings.key, "site")).get();
-  return (row?.value as SiteSetting | undefined)?.logo || church.logo?.src;
+  const row = await cached("s:site", async () => (await (await getDb()).get(C.settings, "site"))?.value as SiteSetting | undefined);
+  return row?.logo || church.logo?.src;
 }
 
 /** 현재 주소가 속한 메뉴 묶음(사이드 탭용) */
