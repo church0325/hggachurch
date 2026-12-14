@@ -9,7 +9,7 @@ const json = (b: unknown, status = 200) => Response.json(b, { status, headers: {
 async function guard(req: Request) {
   if (!featureOn("push")) return json({ ok: false, message: "알림 기능이 꺼져 있습니다." }, 404);
   const origin = req.headers.get("origin");
-  if (!origin || new URL(origin).host !== req.headers.get("host")) return json({ ok: false, message: "허용되지 않은 요청입니다." }, 403);
+  if (!origin || new URL(origin).host !== (req.headers.get("x-forwarded-host")?.split(",")[0].trim() ?? req.headers.get("host"))) return json({ ok: false, message: "허용되지 않은 요청입니다." }, 403);
   if (Number(req.headers.get("content-length") ?? 0) > 4096) return json({ ok: false, message: "요청이 너무 큽니다." }, 413);
   return null;
 }

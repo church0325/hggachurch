@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (!u || u.mustChangePin) return json({ ok: false, message: "로그인이 필요합니다." }, 401);
   // 같은 사이트에서 보낸 요청만(다른 사이트가 관리자 쿠키로 올리는 것을 막는다)
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== req.headers.get("host")) return json({ ok: false, message: "허용되지 않은 요청입니다." }, 403);
+  if (origin && new URL(origin).host !== (req.headers.get("x-forwarded-host")?.split(",")[0].trim() ?? req.headers.get("host"))) return json({ ok: false, message: "허용되지 않은 요청입니다." }, 403);
   const len = Number(req.headers.get("content-length") ?? 0);
   if (new URL(req.url).searchParams.get("kind") === "video") {
     // 대표 영상(MP4): 내용을 직접 확인하고, 내용이 같으면 같은 이름으로 저장
