@@ -1,3 +1,4 @@
+import { INTRO_DEFAULT_ITEMS, INTRO_DEFAULT_VERSE, INTRO_DEFAULT_VERSE_REF } from "../lib/intro";
 import { OFFERING_DEFAULTS } from "../lib/offering";
 import { digitsOnly } from "../lib/phone";
 import { POSTER_ICONS } from "../lib/poster";
@@ -230,6 +231,25 @@ const defs: ContentDef[] = [
     storage: { kind: "list", listKey: "ministries" },
     maxRows: 40,
     fields: SLOT,
+  },
+  {
+    key: "setting:intro",
+    label: "교회소개(교회 안내)",
+    pagePath: "/about/intro",
+    storage: { kind: "setting", key: "intro" },
+    // 저장한 적 없으면 패널에 기본 문구가 채워져 있다(화면과 같은 값: src/lib/intro.ts)
+    fallback: { items: INTRO_DEFAULT_ITEMS, verse: INTRO_DEFAULT_VERSE, verseRef: INTRO_DEFAULT_VERSE_REF },
+    fields: [
+      {
+        name: "items", label: "안내 카드(위에서 아래 순서로 1번부터 번호가 붙음)", type: "rows", max: 12, summary: "title", addLabel: "카드 추가",
+        of: [
+          { name: "title", label: "제목(비우면 그 카드는 보이지 않음)", type: "text", max: 40, required: true },
+          { name: "body", label: "내용(줄바꿈하면 문단이 나뉨)", type: "textarea", max: 2000 },
+        ],
+      },
+      { name: "verse", label: "아래 띠 성구 본문(비우면 띠가 보이지 않음)", type: "textarea", max: 300 },
+      { name: "verseRef", label: "성구 출처(예: 요한복음 3:16)", type: "text", max: 40 },
+    ],
   },
   {
     key: "setting:offering",
