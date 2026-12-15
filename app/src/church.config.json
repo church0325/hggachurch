@@ -18,8 +18,12 @@
     {
       "id": "about",
       "label": "교회소개",
-      "href": "/about",
+      "href": "/about/intro",
       "children": [
+        {
+          "label": "교회소개",
+          "href": "/about/intro"
+        },
         {
           "label": "인사말",
           "href": "/about"

@@ -753,3 +753,20 @@ body.eu-open .to-top { display: none; }
   .yr-tabs a:not([aria-current="page"]):hover::after, .yr-tabs a:not([aria-current="page"]):focus-visible::after { animation: quick-ripple 1.5s ease-out .5s infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .yr-tabs a:hover::before, .yr-tabs a:hover::after { animation: none; } }
+
+/* 교회소개 포스터(/about/intro): 온라인 헌금(.of) 색·카드·배지를 그대로 쓴다 */
+.intro-hero { text-align: center; padding: clamp(22px, 4vw, 40px) 16px 8px; border-radius: 22px; background: linear-gradient(160deg, #fff 55%, var(--of-soft)); border: 1px solid var(--of-line); box-shadow: 0 10px 30px rgba(30, 40, 60, .1); }
+.intro-hero h2 { margin: 6px 0 0; font-family: "Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, serif; font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1.25; color: var(--of); }
+.intro-hero p { margin: 0 0 14px; color: #555; letter-spacing: .3em; font-weight: 700; }
+.intro-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.intro-card { position: relative; align-content: start; text-align: left; justify-items: center; }
+.intro-card h3 { text-align: center; font-size: 1.3rem; }
+.intro-card .of-div { width: 100%; }
+.intro-no { position: absolute; top: 12px; left: 14px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .95rem; background: var(--of-soft); color: var(--of); border: 1px solid var(--of-line); }
+.intro-body { display: grid; gap: 10px; word-break: keep-all; }
+.intro-body p { margin: 0; line-height: 1.75; font-size: .98rem; color: #333; }
+.intro-cards > li:nth-child(1), .intro-cards > li:nth-child(6) { grid-column: 1 / -1; }
+.intro-verse { margin: 0; padding: 26px clamp(16px, 4vw, 40px); border-radius: 22px; text-align: center; background: var(--of); color: var(--on-primary); }
+.intro-verse blockquote { margin: 0; font-family: "Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, serif; font-size: clamp(1.05rem, 2.6vw, 1.4rem); line-height: 1.8; word-break: keep-all; }
+.intro-verse figcaption { margin-top: 10px; font-weight: 700; opacity: .9; }
+@media (max-width: 720px) { .intro-cards { grid-template-columns: 1fr; } .intro-cards > li:nth-child(n) { grid-column: auto; } }
