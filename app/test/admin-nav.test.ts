@@ -11,9 +11,9 @@ test("관리자 메뉴: 글 올리기·사이트 관리·페이지 고치기·�
   const g = nav();
   assert.deepEqual(g.map((x) => x.label), ["글 올리기", "사이트 관리", "페이지 고치기", "내 계정"]);
   assert.deepEqual(g[0].items.map((i) => [i.label, i.href, i.add?.href]), [
-    ["교회소식", "/admin/board/news", "/admin/board/news/edit"],
-    ["갤러리", "/admin/board/gallery", "/admin/board/gallery/edit"],
-    ["선교이야기", "/admin/board/story", "/admin/board/story/edit"],
+    ["교회소식", "/news?manage=1", "/news?write=1"],
+    ["갤러리", "/gallery?manage=1", "/gallery?write=1"],
+    ["선교이야기", "/story?manage=1", "/story?write=1"],
   ]);
   assert.deepEqual(g[1].items.map((i) => i.href), ["/admin/settings", "/admin/push", "/admin/backup"]);
   assert.deepEqual(g[3].items.map((i) => i.href), ["/admin/change-pin"]);
@@ -28,13 +28,12 @@ test("관리자 메뉴: 알림 기능이 꺼져 있으면 '알림 보내기'가 
 test("관리자 메뉴: 지금 화면이 속한 묶음만 열린다(관리자 홈·방문자 화면은 모두 닫힘)", () => {
   const g = nav();
   assert.equal(activeGroup("/admin", g), null);
-  assert.equal(activeGroup("/admin/board/news", g), "posts");
-  assert.equal(activeGroup("/admin/board/gallery/edit", g), "posts"); // 글 쓰기 화면도 같은 묶음
+  assert.equal(activeGroup("/news", g), null); // 글 쓰기·관리는 게시판 페이지에서 하므로 관리자 메뉴는 닫힌 채
   assert.equal(activeGroup("/admin/settings", g), "site");
   assert.equal(activeGroup("/admin/change-pin", g), "account");
   assert.equal(activeGroup("/", g), null);
-  assert.ok(isActive("/admin/board/news/edit", "/admin/board/news"));
-  assert.ok(!isActive("/admin/board/newsletter", "/admin/board/news"), "이름이 겹쳐도 다른 화면");
+  assert.ok(isActive("/admin/settings/x", "/admin/settings"));
+  assert.ok(!isActive("/admin/settingsx", "/admin/settings"), "이름이 겹쳐도 다른 화면");
 });
 
 test("관리자 레이아웃: 로그인한 관리자에게만 왼쪽 메뉴를 붙이고, 로그인·첫 번호 변경 화면에는 붙이지 않는다", () => {

@@ -44,7 +44,7 @@ test("글 쓰기 화면: 방문자 화면 링크 없음, 토스트 후 이동, �
   assert.match(form, /<Toast /);
   assert.match(form, /export function UnpublishPostButton/);
   assert.match(read("components/site/toast.tsx"), /role="status"/);
-  assert.match(read("app/admin/board/[board]/page.tsx"), /UnpublishPostButton/);
+  assert.match(read("components/admin/board-editor.tsx"), /UnpublishPostButton/);
   assert.match(read("src/content/actions.ts"), /export async function unpublishPostAction/);
 });
 
@@ -79,4 +79,14 @@ test("글 쓰기 화면: 파일 입력은 한 칸(사진·PDF 여러 개), 따�
   assert.match(form, /planUploads\(/);
   assert.match(form, /multiple/);
   assert.match(form, /accept=\{pdf \? "image\/\*,application\/pdf" : "image\/\*"\}/);
+});
+
+test("글쓰기·글 관리는 게시판 페이지 주소에서 한다(?write=1·?manage=1), 옛 관리자 주소는 그리로 보낸다", () => {
+  const page = read("app/[board]/page.tsx");
+  assert.match(page, /sp\.write\) return <BoardWrite/);
+  assert.match(page, /sp\.manage\) return <BoardManage/);
+  assert.match(read("app/admin/board/[board]/page.tsx"), /redirect\(`\/\$\{board\}\?manage=1`\)/);
+  assert.match(read("app/admin/board/[board]/edit/page.tsx"), /redirect\(`\/\$\{board\}\?write=1/);
+  assert.match(read("components/admin/board-bar.tsx"), /\?write=1/);
+  assert.ok(!read("components/admin/post-form.tsx").includes("/admin/board/"));
 });

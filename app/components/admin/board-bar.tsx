@@ -8,9 +8,9 @@ export async function BoardAdminBar({ board, postId }: { board: string; postId?:
   if (!u || u.mustChangePin) return null;
   return (
     <p className="board-bar" role="group" aria-label="관리자 글 관리">
-      <a className="btn" href={`/admin/board/${board}/edit`}>+ 새 글 쓰기</a>
-      {postId && <a className="btn" href={`/admin/board/${board}/edit?id=${postId}`}>이 글 고치기</a>}
-      <a className="btn" href={`/admin/board/${board}`}>글 관리(삭제 등)</a>
+      <a className="btn" href={`/${board}?write=1`}>+ 새 글 쓰기</a>
+      {postId && <a className="btn" href={`/${board}?write=1&id=${postId}`}>이 글 고치기</a>}
+      <a className="btn" href={`/${board}?manage=1`}>글 관리(삭제 등)</a>
       {postId && <a className="btn" href={`/${board}`}>목록으로</a>}
     </p>
   );

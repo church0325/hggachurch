@@ -15,6 +15,7 @@ import { YearTabs } from "../../components/site/year-tabs";
 import { PageSizeTabs } from "../../components/site/page-size-tabs";
 import { boardQuery, isGalleryBoard, parseSize, parseYear } from "../../src/lib/board-view";
 import { BoardAdminBar } from "../../components/admin/board-bar";
+import { BoardManage, BoardWrite } from "../../components/admin/board-editor";
 import { BOARD_TITLES } from "../../src/content/posts";
 
 /** 2026-11-29 → "11월 29일" (주보 카드에는 월·일만 보인다) */
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ board: st
   return hasBoard(board) ? { title: BOARD_TITLES[board] ?? board } : {};
 }
 
-export default async function BoardPage({ params, searchParams }: { params: Promise<{ board: string }>; searchParams: Promise<{ page?: string; year?: string; size?: string; s?: string; q?: string }> }) {
+export default async function BoardPage({ params, searchParams }: { params: Promise<{ board: string }>; searchParams: Promise<{ page?: string; year?: string; size?: string; s?: string; q?: string; write?: string; manage?: string; id?: string }> }) {
   const { board } = await params;
   if (EDITABLE_GROUP_IDS.includes(board)) {
     // 공동체 첫 화면: 지금 있는 첫 부서로 보낸다(부서를 늘리고 줄여도 이 주소는 항상 열린다)
@@ -36,6 +37,9 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   }
   if (!hasBoard(board)) notFound(); // 설정에 없는 게시판 주소는 없는 페이지
   const sp = await searchParams;
+  // 글쓰기·글 관리는 이 페이지 주소에서(관리자만). ?write=1 새 글 · ?write=1&id= 고치기 · ?manage=1 목록·내리기·삭제
+  if (sp.write) return <BoardWrite board={board} id={sp.id} />;
+  if (sp.manage) return <BoardManage board={board} />;
   const pageNo = Number.parseInt(sp.page ?? "1", 10) || 1;
   const filtered = board !== "bulletin"; // 주보는 연도 탭 없이 지금처럼
   // 말씀나눔: 하위 메뉴(예배 구분) 하나를 골라 그 구분의 영상만 보인다(?s=). 없거나 모르는 값이면 첫 구분

@@ -39,8 +39,8 @@ export default async function AdminHome() {
           <li key={b}>
             <AdminIcon name={isGalleryBoard(b) ? "gallery" : b} />
             <div className="adm-item"><strong>{BOARD_TITLES[b] ?? b}</strong><span>{BOARD_DESC[b] ?? "글 올리고 고치기"}</span></div>
-            <a className="btn" href={`/admin/board/${b}/edit`} aria-label={`${BOARD_TITLES[b] ?? b} 새 글 쓰기`}>+ 새 글</a>
-            <a className="btn ghost" href={`/admin/board/${b}`} aria-label={`${BOARD_TITLES[b] ?? b} 글 목록`}>글 목록</a>
+            <a className="btn" href={`/${b}?write=1`} aria-label={`${BOARD_TITLES[b] ?? b} 새 글 쓰기`}>+ 새 글</a>
+            <a className="btn ghost" href={`/${b}?manage=1`} aria-label={`${BOARD_TITLES[b] ?? b} 글 목록`}>글 목록</a>
           </li>
         ))}
       </ul>

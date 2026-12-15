@@ -6,7 +6,7 @@ export function adminNav(o: { boards: string[]; titles: Record<string, string>; 
   return [
     {
       id: "posts", label: "글 올리기", icon: "news",
-      items: o.boards.map((b) => ({ href: `/admin/board/${b}`, label: o.titles[b] ?? b, add: { href: `/admin/board/${b}/edit`, label: "+ 새 글" } })),
+      items: o.boards.map((b) => ({ href: `/${b}?manage=1`, label: o.titles[b] ?? b, add: { href: `/${b}?write=1`, label: "+ 새 글" } })),
     },
     {
       id: "site", label: "사이트 관리", icon: "settings",

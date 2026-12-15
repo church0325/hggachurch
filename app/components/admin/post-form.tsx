@@ -87,7 +87,7 @@ export function PostForm({ board, initial, maxImages, altRequired, pdf, services
       if (r.ok) {
         setId(r.id); setVersion((v) => (v ?? 0) + 1); set("status", r.status);
         setToast(afterSave(board, r.id, r.status));
-        if (!id) history.replaceState(null, "", `/admin/board/${board}/edit?id=${r.id}`);
+        if (!id) history.replaceState(null, "", `/${board}?write=1&id=${r.id}`);
       } else { setErrors(r.errors ?? {}); setMsg({ ok: false, text: r.message }); }
     });
   };
