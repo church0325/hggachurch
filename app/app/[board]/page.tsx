@@ -48,7 +48,8 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   const q = isSermon ? (sp.q ?? "").trim().slice(0, 40) : "";
   const tabPath = service ? `/${board}?s=${service}` : `/${board}`; // 하위 메뉴 탭 강조용(검색어 없는 주소)
   const boardPath = tabPath + (q ? `${service ? "&" : "?"}q=${encodeURIComponent(q)}` : ""); // 연도 탭·쪽 번호 링크(검색어 유지)
-  const years = filtered ? await listYears(board, service) : [];
+  const yearTabs = filtered && !isSermon; // 말씀나눔은 연도 탭 없이 전체를 최신순으로
+  const years = yearTabs ? await listYears(board, service) : [];
   const year = parseYear(sp.year, years);
   // 글 수 선택(10·20·30)은 교회소식 같은 글 목록에만. 갤러리·주보는 칸 수가 정해져 있다
   const sized = filtered && !isGalleryBoard(board) && !isSermon;
@@ -59,7 +60,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
     <PageShell title={BOARD_TITLES[board] ?? board} pathname={tabPath}>
       <BoardAdminBar board={board} />
       {isSermon && <SermonSearch initial={q} total={q ? total : undefined} />}
-      {filtered && <YearTabs basePath={boardPath} years={years} active={year} size={size} />}
+      {yearTabs && <YearTabs basePath={boardPath} years={years} active={year} size={size} />}
       {sized && size && <PageSizeTabs basePath={`/${board}`} year={year} size={size} />}
       {rows.length === 0 ? <div className="bd-empty"><LineIcon name={isGalleryBoard(board) ? "images" : "newspaper"} /><p>{year ? `${year}년에 올라온 글이 없습니다.` : isSermon ? (q ? "검색 결과가 없습니다." : "준비 중입니다.") : "아직 올라온 글이 없습니다."}</p></div> : isSermon ? (
         <SermonGrid rows={rows} />
