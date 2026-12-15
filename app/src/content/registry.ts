@@ -241,7 +241,7 @@ const defs: ContentDef[] = [
     fallback: { items: INTRO_DEFAULT_ITEMS, verse: INTRO_DEFAULT_VERSE, verseRef: INTRO_DEFAULT_VERSE_REF },
     fields: [
       {
-        name: "items", label: "안내 카드(위에서 아래 순서로 1번부터 번호가 붙음)", type: "rows", max: 12, summary: "title", addLabel: "카드 추가",
+        name: "items", label: "안내 카드(위에서 아래 순서로 보임)", type: "rows", max: 12, summary: "title", addLabel: "카드 추가",
         of: [
           { name: "title", label: "제목(비우면 그 카드는 보이지 않음)", type: "text", max: 40, required: true },
           { name: "body", label: "내용(줄바꿈하면 문단이 나뉨)", type: "textarea", max: 2000 },
